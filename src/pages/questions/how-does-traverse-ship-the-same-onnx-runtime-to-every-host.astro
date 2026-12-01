@@ -1,0 +1,58 @@
+---
+import QuestionLayout from '@layouts/QuestionLayout.astro';
+
+const jsonLd = JSON.stringify({
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: [{
+    '@type': 'Question',
+    name: 'How does Traverse ship the same ONNX Runtime to every host?',
+    acceptedAnswer: {
+      '@type': 'Answer',
+      text: 'On Traverse main, Decision 138 (2026-11-20, traverse#1927) says the onnxruntime-cpu family is built from one pinned upstream ONNX Runtime release tag, bundled inside each host package, and signed with its own runner-signing key. Applications name onnxruntime-cpu and do not pick a target binary. There is no download at activation. The tag is not pinned (traverse#1926 is open), the runner-signing key does not exist yet (traverse#1928 is open), and the host spikes are open. Nothing in that family runs, and tag v0.17.1 does not contain it. The published ONNX path remains onnx-runner-v0.17.1, the tract-onnx guest.',
+    },
+  }],
+});
+
+const relatedLinks = [
+  { href: '/blog/one-pinned-onnx-runtime.html', label: 'One ONNX Runtime tag for every host. It is not built yet.' },
+  { href: '/questions/how-do-i-package-an-onnx-model-for-traverse.html', label: 'How do I package an ONNX model for Traverse?' },
+  { href: 'https://github.com/traverse-framework/traverse/blob/main/docs/decision-log.md', label: 'Decision log (Decision 138)' },
+  { href: 'https://github.com/traverse-framework/traverse/blob/main/specs/1774-onnxruntime-cpu-runner-family/spec.md', label: 'Spec 1774 on main' },
+  { href: 'https://github.com/traverse-framework/traverse/blob/main/docs/adr/0084-cross-host-onnxruntime-cpu-runner-family.md', label: 'ADR-0084 on main' },
+  { href: 'https://github.com/traverse-framework/traverse/issues/1926', label: 'Issue #1926 (the pin)' },
+  { href: 'https://github.com/traverse-framework/traverse/issues/1928', label: 'Issue #1928 (runner-signing key)' },
+];
+---
+<QuestionLayout
+  title="How does Traverse ship the same ONNX Runtime to every host?"
+  description="On main, Decision 138 says one pinned ONNX Runtime tag is bundled in every host package and signed with its own key. The runner is not built. It is not in v0.17.1."
+  canonical="https://traverse-framework.com/questions/how-does-traverse-ship-the-same-onnx-runtime-to-every-host.html"
+  category="Runtime and architecture"
+  relatedLinks={relatedLinks}
+  jsonLd={jsonLd}
+>
+  <p><strong>Short answer:</strong> on <a href="https://github.com/traverse-framework/traverse">Traverse main</a>, <a href="https://github.com/traverse-framework/traverse/blob/main/docs/decision-log.md">Decision 138</a> says the <code>onnxruntime-cpu</code> family is built from one pinned upstream release tag, shipped inside each host package, and signed with its own key. There is no download when a model runs. That runner is not built, and it is not in v0.17.1. The write-up is <a href="/blog/one-pinned-onnx-runtime.html">One ONNX Runtime tag for every host. It is not built yet.</a></p>
+
+  <h2>Why one tag</h2>
+  <p>A result is hard to trust, and hard to revoke, when the browser, Node, and the native app each fetched their own ONNX Runtime. <a href="https://github.com/traverse-framework/traverse/blob/main/docs/adr/0084-cross-host-onnxruntime-cpu-runner-family.md">ADR-0084</a> and <a href="https://github.com/traverse-framework/traverse/blob/main/specs/1774-onnxruntime-cpu-runner-family/spec.md">Spec 1774</a> (Decision 134, approved 2026-11-16 in <a href="https://github.com/traverse-framework/traverse/pull/1881">#1881</a>) say applications name only <code>onnxruntime-cpu</code>. The host picks the target profile. A browser-only release is forbidden. Decision 138 (accepted 2026-11-20, <a href="https://github.com/traverse-framework/traverse/pull/1927">#1927</a>) fills in the supply-chain values that spec left open. Spec 1774 was not amended.</p>
+
+  <h2>What Decision 138 requires</h2>
+  <ul>
+    <li>CI builds every target from upstream source, CPU only. Prebuilt upstream binaries are not used. All six targets share one stable tag (<code>vX.Y.Z</code>) and one commit SHA. One target that cannot build holds the release.</li>
+    <li>Memory tiers are <code>cpu-256m</code> (256 MiB), <code>cpu-1g</code> (1 GiB), and <code>cpu-2g</code> (2 GiB), the same name on every host. Browser and Node memory is created at that size and does not grow. Graphs over 2 GiB are out of scope. A target that cannot enforce the tier rejects registration.</li>
+    <li>A signed model names the family, a semver range, and a tier. The host uses the newest unrevoked release in range, so a conforming runtime update does not re-sign the model.</li>
+    <li>Within 7 days of an upstream advisory, record whether the CPU-only build is affected. If it is, ship a patch and revoke. If it is not, record that.</li>
+    <li>The family manifest uses its own ed25519 key in a <code>runner-signing</code> environment. The model-signing key is not reused. Agents do not handle the private key.</li>
+    <li>Each host package ships its artifact. Activation does not download. CI may fetch the pinned tag, with the commit SHA checked.</li>
+  </ul>
+  <p>The six profiles are browser, Node, Rust/native, Swift, Kotlin/Android, and .NET. Spec 1774 FR-011 says a release that omits one of them is not an <code>onnxruntime-cpu</code> release.</p>
+
+  <h2>What you can run today</h2>
+  <p>You cannot run this family. <a href="https://github.com/traverse-framework/traverse/issues/1926">#1926</a> (the pin and the build) and <a href="https://github.com/traverse-framework/traverse/issues/1928">#1928</a> (the <code>keys/runner-signing/</code> key) were open on 2026-12-01. So were <a href="https://github.com/traverse-framework/traverse/issues/1869">#1869</a> through <a href="https://github.com/traverse-framework/traverse/issues/1875">#1875</a> and the umbrella <a href="https://github.com/traverse-framework/traverse/issues/1859">#1859</a>. Main at <code>00bbee05</code> has no <code>keys/runner-signing/</code> directory. <code>keys/</code> contains <code>model-signing</code> only.</p>
+  <p>The code that did merge is a feasibility checker, <a href="https://github.com/traverse-framework/traverse/blob/main/crates/traverse-runtime/src/onnxruntime_runner_family.rs"><code>onnxruntime_runner_family.rs</code></a> (<a href="https://github.com/traverse-framework/traverse/pull/1886">#1886</a>, 2026-11-19). <code>validate</code> rejects a revoked family, a matrix that is not the six profiles, and unusable artifact metadata. <code>select</code> then rejects a digest mismatch (<code>runner artifact digest mismatch</code>). It accepts any non-empty memory-profile string. The test uses <code>cpu-512m</code>, which is not one of the three Decision 138 names. The file is absent from tag v0.17.1.</p>
+  <p>The ONNX path that is in the product is different. <code>onnx-runner-v0.17.1</code> is the tract-onnx guest behind <code>traverse-cli model package-onnx</code>. The CLI crate is <code>traverse-cli-rs</code> (binary <code>traverse-cli</code>). Spec 1774 leaves <code>wasm-cpu</code> and <code>tract-onnx</code> in place. Packaging steps are in <a href="/questions/how-do-i-package-an-onnx-model-for-traverse.html">How do I package an ONNX model?</a></p>
+
+  <h2>What this does not claim</h2>
+  <p>No host executes <code>onnxruntime-cpu</code> today. No upstream tag is pinned. There is no runner-signing public key. Accelerators are a separate decision. This is Traverse Decision 138 in <code>docs/decision-log.md</code>, not the registry decision-log entry 138 about LLM-assisted capabilities.</p>
+</QuestionLayout>

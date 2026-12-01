@@ -1,0 +1,205 @@
+---
+import SubpageLayout from '@layouts/SubpageLayout.astro';
+
+const _body = `
+<section class="post-hero">
+  <div class="container">
+    <div class="post-hero-meta">
+      <a href="/blog.html" class="section-label" style="text-decoration:none">Blog</a>
+      <span class="post-date">December 3, 2026</span>
+      <span class="badge">Models</span>
+      <span class="badge">On main</span>
+    </div>
+    <h1 class="t-h1">One ONNX Runtime tag for every host. It is not built yet.</h1>
+    <div class="post-byline">
+      <span>By <strong>Enrico Piovesan</strong></span>
+      <span>4 min read</span>
+    </div>
+  </div>
+</section>
+
+<div class="container">
+  <div class="post-layout">
+
+    <article class="post-prose">
+
+      <p>A model result is hard to trust when the browser, Node, and the native app each downloaded a different ONNX Runtime binary.</p>
+
+      <p>On Traverse main, <a href="https://github.com/traverse-framework/traverse/blob/main/docs/decision-log.md">Decision 138</a> (accepted 2026-11-20, <a href="https://github.com/traverse-framework/traverse/pull/1927">#1927</a>) records the rule for the <code>onnxruntime-cpu</code> family: one pinned upstream release tag, the artifact bundled in each host package, and a signing key of its own. The runner is not built. It is not in v0.17.1.</p>
+
+      <div class="callout">
+        <strong>Rules on main. No runner in the product.</strong> <a href="https://github.com/traverse-framework/traverse/blob/main/specs/1774-onnxruntime-cpu-runner-family/spec.md">Spec 1774</a> and <a href="https://github.com/traverse-framework/traverse/blob/main/docs/adr/0084-cross-host-onnxruntime-cpu-runner-family.md">ADR-0084</a> (Decision 134, 2026-11-16, <a href="https://github.com/traverse-framework/traverse/pull/1881">#1881</a>) say applications name <code>onnxruntime-cpu</code> and do not pick a target binary. Decision 138 fills in the supply-chain values that spec left open. The tag pin is <a href="https://github.com/traverse-framework/traverse/issues/1926">#1926</a>, still open. Q&amp;A: <a href="/questions/how-does-traverse-ship-the-same-onnx-runtime-to-every-host.html">How does Traverse ship the same ONNX Runtime to every host?</a>
+      </div>
+
+      <h2 id="rules">What the rule requires</h2>
+
+      <p>Decision 138 refines Decision 134. Large graphs can exceed the current <code>tract-onnx</code> envelope. The answer is not a browser-only build, and it is not a different ONNX Runtime in each SDK. The table is those supply-chain rules. They are not a release.</p>
+
+      <div class="verify-table-wrap">
+        <table class="verify-table">
+          <thead>
+            <tr><th>Rule</th><th>What it requires</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>One source revision</td><td>CI builds all six targets from upstream ONNX Runtime source, with recorded CPU-only flags. Upstream prebuilt binaries are not used. One tag (<code>vX.Y.Z</code>, never a branch) and one full commit SHA cover the family. A target that cannot build at that revision holds the whole release.</td></tr>
+            <tr><td>Memory ladder</td><td><code>cpu-256m</code> (256 MiB), <code>cpu-1g</code> (1 GiB), <code>cpu-2g</code> (2 GiB). The same name on every target. The ceiling covers weights, arena, and I/O. Browser and Node WASM memory is created at that size and does not grow. A target that cannot enforce the tier rejects registration. Graphs over 2 GiB are out of scope.</td></tr>
+            <tr><td>Models bind a range</td><td>A signed package names the family id, a semver range, and a tier. The host uses the newest unrevoked release in range. A minor or patch that passes the same conformance suite does not force a new model signature. A major release is a behaviour or op-set break.</td></tr>
+            <tr><td>Security updates</td><td>Within 7 days of an upstream advisory, record whether the CPU-only build is affected. If it is, ship a family patch and revoke the affected releases. If it is not, record that finding.</td></tr>
+            <tr><td>Separate key</td><td>The family manifest is signed with its own ed25519 key, in a <code>runner-signing</code> GitHub environment, with the same approval flow as model signing. The maintainer generates and holds it. Agents never handle it. Reusing the model-signing key was rejected.</td></tr>
+            <tr><td>Bundled, then offline</td><td>npm, crates, Swift, AAR, and NuGet each ship that host's artifact. The manifest lists the digests. There is no download at activation. CI may fetch the pinned tag (commit SHA checked) and pinned toolchains. A local download needs the maintainer's yes for that file.</td></tr>
+            <tr><td>Whole matrix or no release</td><td>Browser, Node, Rust/native, Swift, Kotlin/Android, and .NET. Spec 1774 FR-011 forbids a partial-host release. Provenance JSON, ORT's MIT license and third-party notices, and an SPDX SBOM per artifact are part of the release.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>No tag is chosen yet. Rule 3 says the pin PR picks the newest stable tag that builds and passes conformance on all six targets when that PR opens. <a href="https://github.com/traverse-framework/traverse/issues/1926">#1926</a> is that PR's issue, and it is open.</p>
+
+      <h2 id="checker">What the code on main checks</h2>
+
+      <p><a href="https://github.com/traverse-framework/traverse/blob/00bbee0591af1b6824f44629e5aba8c734f1108e/crates/traverse-runtime/src/onnxruntime_runner_family.rs"><code>onnxruntime_runner_family.rs</code></a> on main <code>00bbee05</code> (2026-11-27) is the feasibility model from <a href="https://github.com/traverse-framework/traverse/pull/1886">#1886</a>, which closed <a href="https://github.com/traverse-framework/traverse/issues/1868">#1868</a> on 2026-11-19. The file header calls it a feasibility model. It does not build ONNX Runtime and it does not run a graph.</p>
+
+      <p><code>RunnerFamilyManifest::validate</code> requires schema <code>1.0.0</code>, a non-empty family id and release, <code>cpu_only: true</code>, and <code>revoked: false</code>. The artifact map must be exactly these six names: <code>browser</code>, <code>node</code>, <code>rust-native</code>, <code>swift</code>, <code>kotlin-android</code>, <code>dotnet</code>. Each artifact needs a 64-hex digest, a source revision, at least one build flag, a license id, a provenance URL, a non-empty memory profile, and a 64-hex conformance digest. <code>select</code> checks that, then returns the artifact only when the caller's expected digest matches. <code>sha256:</code> prefixes are stripped before the compare.</p>
+
+      <div class="verify-table-wrap">
+        <table class="verify-table">
+          <thead>
+            <tr><th>Input</th><th>Error string</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Bad schema, empty id, <code>cpu_only: false</code>, or <code>revoked: true</code></td><td><code>runner family is invalid or revoked</code></td></tr>
+            <tr><td>A profile missing, or an extra profile</td><td><code>runner family target matrix is incomplete</code></td></tr>
+            <tr><td>Digest, source revision, flags, license, provenance, memory profile, or conformance digest not usable</td><td><code>runner artifact metadata is invalid</code></td></tr>
+            <tr><td><code>select</code> on a name outside the six</td><td><code>runner profile is unknown</code></td></tr>
+            <tr><td><code>select</code> with a different digest</td><td><code>runner artifact digest mismatch</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>The unit test's memory profile is <code>cpu-512m</code>. <code>validate</code> only checks that the string is non-empty, so that fixture passes. Decision 138, merged the next day, names <code>cpu-256m</code>, <code>cpu-1g</code>, and <code>cpu-2g</code>. The checker does not enforce those three names. <code>sign_runner_family</code> takes a 32-byte secret from the caller and signs through <code>sign_model_manifest</code>. It does not read <code>keys/</code>. The test passes <code>[7; 32]</code> and expects a 128-character signature. That is not the <code>runner-signing</code> key.</p>
+
+      <h2 id="open">What is still open</h2>
+
+      <p>Checked 2026-12-01 against GitHub issue state. Main was <code>00bbee05</code>.</p>
+
+      <ul>
+        <li><a href="https://github.com/traverse-framework/traverse/issues/1926">#1926</a> pins the tag, records provenance, and adds the shared CPU-only build, including browser and Node WASM. Open.</li>
+        <li><a href="https://github.com/traverse-framework/traverse/issues/1928">#1928</a> adds the <code>runner-signing</code> environment, the public key at <code>keys/runner-signing/</code>, and a workflow that must reject a manifest signed with the model-signing key. Open. On main, <code>keys/</code> contains <code>model-signing</code> only.</li>
+        <li><a href="https://github.com/traverse-framework/traverse/issues/1869">#1869</a> through <a href="https://github.com/traverse-framework/traverse/issues/1875">#1875</a> are the browser, Node, Rust/native, Swift, Kotlin/Android, .NET, and conformance spikes. All open. Decision 138 says they go back to Ready once #1926 lands the pin.</li>
+        <li><a href="https://github.com/traverse-framework/traverse/issues/1859">#1859</a>, the umbrella, is open. Its label set includes <code>future</code>.</li>
+      </ul>
+
+      <p>Tag v0.17.1 does not contain <code>onnxruntime_runner_family.rs</code>. That tag was cut before #1886 and #1927 merged.</p>
+
+      <h2 id="not-claimed">What this does not claim</h2>
+
+      <ul>
+        <li><strong>Not a runner you can call.</strong> No host package in v0.17.1 ships an <code>onnxruntime-cpu</code> artifact. Registration and inference for this family are not implemented.</li>
+        <li><strong>Not the published ONNX path.</strong> <code>onnx-runner-v0.17.1</code> is the tract-onnx guest used by <code>traverse-cli model package-onnx</code>. Spec 1774 says <code>wasm-cpu</code> and <code>tract-onnx</code> stay as they are. See <a href="/questions/how-do-i-package-an-onnx-model-for-traverse.html">How do I package an ONNX model?</a></li>
+        <li><strong>Not a GPU or a neural engine.</strong> The first family is CPU only. WebGPU, WebNN, Core ML, NNAPI, and CUDA need a separate profile.</li>
+        <li><strong>Not a chosen upstream version.</strong> The decision forbids inventing the tag inside a spike. #1926 has not pinned one.</li>
+        <li><strong>Not Traverse registry decision-log entry 138.</strong> That entry is the LLM-assisted capability evaluation. This post is Traverse <code>docs/decision-log.md</code> Decision 138.</li>
+      </ul>
+
+      <h2 id="facts-for-agents">Facts for agents</h2>
+
+      <div class="facts-block" id="agent-facts">
+        <ul>
+          <li><strong>What you can check today:</strong> on main <code>00bbee05</code>, Decision 138 and <code>crates/traverse-runtime/src/onnxruntime_runner_family.rs</code>. <code>validate</code> and <code>select</code> fail closed with the strings in the table above. The test fixture uses memory profile <code>cpu-512m</code>.</li>
+          <li><strong>Since when:</strong> Decision 134, Spec 1774, and ADR-0084 on 2026-11-16 (#1881, #1866). Feasibility checker merged 2026-11-19 (#1886, closes #1868). Decision 138 merged 2026-11-20 (#1927). Not in tag v0.17.1.</li>
+          <li><strong>Open on 2026-12-01:</strong> #1926 (pin and build), #1928 (<code>keys/runner-signing/</code>), #1869 through #1875, #1859.</li>
+          <li><strong>Not claimed:</strong> a built runner, a pinned ORT tag, a runner-signing public key, enforcement of the three memory-tier names, a partial-host release, or a replacement of <code>onnx-runner-v0.17.1</code>.</li>
+          <li><strong>Lead claim:</strong> discover, execute, trace. The agent proposes; the runtime decides.</li>
+        </ul>
+      </div>
+
+    </article>
+
+    <aside class="post-sidebar">
+      <div class="sidebar-card">
+        <div class="sidebar-title">In this post</div>
+        <ul class="toc-list">
+          <li><a href="#rules">What the rule requires</a></li>
+          <li><a href="#checker">What the code on main checks</a></li>
+          <li><a href="#open">What is still open</a></li>
+          <li><a href="#not-claimed">What this does not claim</a></li>
+          <li><a href="#facts-for-agents">Facts for agents</a></li>
+        </ul>
+      </div>
+
+      <div class="sidebar-card">
+        <div class="sidebar-title">Related</div>
+        <ul class="related-list">
+          <li><a href="/questions/how-does-traverse-ship-the-same-onnx-runtime-to-every-host.html">How does Traverse ship the same ONNX Runtime to every host?</a></li>
+          <li><a href="/questions/how-do-i-package-an-onnx-model-for-traverse.html">How do I package an ONNX model?</a></li>
+          <li><a href="https://github.com/traverse-framework/traverse/blob/main/specs/1774-onnxruntime-cpu-runner-family/spec.md">Spec 1774 on main</a></li>
+          <li><a href="https://github.com/traverse-framework/traverse/issues/1926">Issue #1926</a></li>
+        </ul>
+      </div>
+
+      <div class="sidebar-card sidebar-cta">
+        <div class="sidebar-title">Value loop</div>
+        <p>Discover a governed capability, execute known behavior, produce a trace. The agent proposes; the runtime decides.</p>
+        <a href="/questions/how-does-traverse-ship-the-same-onnx-runtime-to-every-host.html" class="btn btn-primary btn-sm" style="width:100%;text-align:center;display:block">Read the Q&amp;A</a>
+      </div>
+    </aside>
+
+  </div>
+</div>
+
+<section class="cta-band">
+  <div class="container" style="text-align:center">
+    <h2 class="t-h2" style="margin-bottom:0.75rem">One tag for six hosts, or no release.</h2>
+    <p class="t-body t-muted" style="margin-bottom:2rem;max-width:480px;margin-left:auto;margin-right:auto">Decision 138 is on main. The pin, the signing key, and the runner builds are still open. v0.17.1 does not include them.</p>
+    <div style="display:flex;gap:1rem;justify-content:center;flex-wrap:wrap">
+      <a href="https://github.com/traverse-framework/traverse/blob/main/docs/decision-log.md" class="btn btn-primary">Read Decision 138</a>
+      <a href="/questions/how-does-traverse-ship-the-same-onnx-runtime-to-every-host.html" class="btn btn-ghost">Read the Q&amp;A</a>
+    </div>
+  </div>
+</section>
+`;
+---
+<SubpageLayout
+  title="One ONNX Runtime tag for every host. It is not built yet. | Traverse Blog"
+  description="On main, Decision 138 says the onnxruntime-cpu family is built from one pinned upstream tag, bundled in each host package, and signed with its own key. The runner is not built. It is not in v0.17.1."
+  canonical="https://traverse-framework.com/blog/one-pinned-onnx-runtime.html"
+  crumbs={[{ label: 'Home', href: '/' }, { label: 'Blog', href: '/blog.html' }]}
+>
+  <style is:global slot="head">.post-hero-meta { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1.25rem; flex-wrap: wrap; }
+    .post-date { font-family: var(--font-mono); font-size: 0.78rem; color: var(--fg-muted); }
+    .post-hero h1 { max-width: 760px; margin-bottom: 1.5rem; }
+    .post-byline { display: flex; align-items: center; gap: 1.5rem; font-family: var(--font-body); font-size: 0.875rem; color: var(--fg-muted); flex-wrap: wrap; }
+    .post-byline strong { color: var(--fg); font-weight: 500; }
+    .post-layout { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 4rem; padding: 3.5rem 0 5rem; align-items: start; }
+    @media (max-width: 900px) { .post-layout { grid-template-columns: minmax(0, 1fr); gap: 2.5rem; } .post-sidebar { order: -1; } }
+    .post-prose { max-width: 680px; min-width: 0; font-family: var(--font-body); font-size: 1rem; line-height: 1.75; color: var(--fg); overflow-wrap: anywhere; }
+    .post-prose p { margin: 0 0 1.4rem; }
+    .post-prose h2 { font-family: var(--font-display); font-size: 1.35rem; font-weight: 600; margin: 2.5rem 0 1rem; color: var(--fg); }
+    .post-prose ol, .post-prose ul { margin: 0 0 1.4rem 1.25rem; }
+    .post-prose li { margin-bottom: 0.5rem; }
+    .post-prose a { color: var(--accent); text-decoration: underline; text-decoration-color: var(--accent-dim); }
+    .post-prose a:hover { text-decoration-color: var(--accent); }
+    .post-prose code { font-family: var(--font-mono); font-size: 0.85em; background: var(--bg-elevated); padding: 0.15em 0.4em; border-radius: 4px; color: var(--accent); }
+    .callout { background: var(--bg-elevated); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 0 8px 8px 0; padding: 1rem 1.25rem; margin: 1.75rem 0; font-size: 0.92rem; color: var(--fg-muted); line-height: 1.6; }
+    .verify-table-wrap { overflow-x: auto; margin: 1.75rem 0; border: 1px solid var(--border); border-radius: 10px; }
+    .verify-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+    .verify-table th { text-align: left; padding: 0.7rem 1rem; background: var(--bg-elevated); border-bottom: 1px solid var(--border); font-weight: 600; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--fg-muted); }
+    .verify-table td { padding: 0.7rem 1rem; border-bottom: 1px solid var(--border); color: var(--fg-muted); vertical-align: top; }
+    .verify-table tr:last-child td { border-bottom: none; }
+    .verify-table td:first-child { color: var(--fg); font-weight: 500; }
+    .facts-block { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 1.1rem 1.25rem; margin: 1.25rem 0 1.75rem; }
+    .facts-block ul { margin: 0; padding-left: 1.1rem; }
+    .facts-block li { margin-bottom: 0.45rem; font-size: 0.9rem; color: var(--fg-muted); line-height: 1.55; }
+    .facts-block li strong { color: var(--fg); font-weight: 600; }
+    .post-sidebar { position: sticky; top: calc(var(--nav-h) + 2rem); display: flex; flex-direction: column; gap: 1.5rem; }
+    .sidebar-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 1.25rem; }
+    .sidebar-title { font-family: var(--font-display); font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--fg-muted); margin-bottom: 0.9rem; }
+    .toc-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+    .toc-list a { font-family: var(--font-body); font-size: 0.83rem; color: var(--fg-muted); text-decoration: none; display: block; padding: 0.2rem 0.6rem; border-left: 2px solid transparent; transition: color 0.15s, border-color 0.15s; }
+    .toc-list a:hover { color: var(--fg); border-left-color: var(--accent); }
+    .related-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.6rem; }
+    .related-list a { font-family: var(--font-body); font-size: 0.83rem; color: var(--fg-muted); text-decoration: none; line-height: 1.4; }
+    .related-list a:hover { color: var(--accent); }
+    .sidebar-cta { background: linear-gradient(135deg, var(--bg-elevated), var(--bg-card)); border-color: var(--accent-dim); }
+    .sidebar-cta p { font-family: var(--font-body); font-size: 0.83rem; color: var(--fg-muted); margin: 0 0 1rem; line-height: 1.55; }</style>
+  <Fragment set:html={_body} />
+</SubpageLayout>
