@@ -1,0 +1,85 @@
+---
+import QuestionLayout from '@layouts/QuestionLayout.astro';
+
+const relatedLinks = [
+  { href: '/questions/how-do-i-connect-claude-to-traverse.html', label: 'How do I connect Claude to Traverse?' },
+  { href: '/questions/how-do-i-connect-cursor-to-traverse.html', label: 'How do I connect Cursor to Traverse?' },
+  { href: '/questions/how-does-the-mcp-server-work.html', label: 'How does the Traverse MCP server work?' },
+  { href: '/questions/how-do-i-upgrade-to-traverse-v0-17-1.html', label: 'How do I upgrade to Traverse v0.17.1?' },
+];
+
+const jsonLd = JSON.stringify({
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: [{
+    '@type': 'Question',
+    name: 'How do I install the Traverse MCP server?',
+    acceptedAnswer: {
+      '@type': 'Answer',
+      text: 'Download the Mode A traverse-mcp binary from the artifact-only GitHub release traverse-mcp-v0.17.1 (name: traverse-mcp binaries, workspace v0.17.1). It is not the Traverse product release. Archives: traverse-mcp-x86_64-unknown-linux-gnu.tar.gz, traverse-mcp-aarch64-unknown-linux-gnu.tar.gz, traverse-mcp-aarch64-apple-darwin.tar.gz, and traverse-mcp-x86_64-pc-windows-msvc.zip, plus SHA256SUMS and a .sha256 file per archive. Verify with sha256sum -c --ignore-missing SHA256SUMS and gh attestation verify, then ./traverse-mcp --version. On Windows, download the zip and run traverse-mcp.exe --version. No Rust toolchain is required. Then run traverse-mcp sync and prepare-cache, and point the MCP client command at the absolute path of that binary with args ["stdio", "--cache", "/absolute/path/to/verified-registry-cache"]. Claude Desktop and Cursor config files are on the connect pages. Built from commit 2fdce4a8dd736e10020d57c610dea8915fa9e38c.',
+    },
+  }],
+});
+
+const _body = `<p><strong>Short answer:</strong> Install the Mode A <code>traverse-mcp</code> binary from the artifact-only release <a href="https://github.com/traverse-framework/traverse/releases/tag/traverse-mcp-v0.17.1"><code>traverse-mcp-v0.17.1</code></a> ("traverse-mcp binaries (workspace v0.17.1)"). It is not the product release. That release is <a href="https://github.com/traverse-framework/traverse/releases/tag/v0.17.1">Traverse v0.17.1</a> on tag <code>v0.17.1</code>. The binary is a stdio server. You do not need a Rust toolchain or a source checkout. Verify the archive, prepare a cache, then point your MCP client at the binary. Claude Desktop and Cursor file paths are on the connect pages, not repeated here.</p>
+
+  <h2>Platforms</h2>
+  <p>The release ships four archives, a <code>.sha256</code> file for each, and an aggregated <code>SHA256SUMS</code>:</p>
+  <ul>
+    <li><code>traverse-mcp-x86_64-unknown-linux-gnu.tar.gz</code> (Linux x64)</li>
+    <li><code>traverse-mcp-aarch64-unknown-linux-gnu.tar.gz</code> (Linux arm64)</li>
+    <li><code>traverse-mcp-aarch64-apple-darwin.tar.gz</code> (macOS arm64)</li>
+    <li><code>traverse-mcp-x86_64-pc-windows-msvc.zip</code> (Windows x64)</li>
+  </ul>
+  <p>There is no macOS x64 archive on this release. The release was built from commit <code>2fdce4a8dd736e10020d57c610dea8915fa9e38c</code> for workspace v0.17.1. The tag is not marked Latest, so assets stay immutable.</p>
+
+  <h2>Download and verify</h2>
+  <p>The release's verify block, for a <code>.tar.gz</code> target. Replace <code>&lt;target&gt;</code> with <code>x86_64-unknown-linux-gnu</code>, <code>aarch64-unknown-linux-gnu</code>, or <code>aarch64-apple-darwin</code>:</p>
+  <pre><code>curl -LO https://github.com/traverse-framework/traverse/releases/download/traverse-mcp-v0.17.1/traverse-mcp-&lt;target&gt;.tar.gz
+curl -LO https://github.com/traverse-framework/traverse/releases/download/traverse-mcp-v0.17.1/SHA256SUMS
+sha256sum -c --ignore-missing SHA256SUMS
+gh attestation verify traverse-mcp-&lt;target&gt;.tar.gz --repo traverse-framework/traverse
+tar -xzf traverse-mcp-&lt;target&gt;.tar.gz
+./traverse-mcp --version</code></pre>
+  <p>On Windows, download <code>traverse-mcp-x86_64-pc-windows-msvc.zip</code> and run <code>traverse-mcp.exe --version</code>. The release lists these SHA-256 digests:</p>
+  <ul>
+    <li><code>39ccfbe4756bfa6aef1ea786490d393ebf7198f5b1e80ed8822c451bcaa83c3b</code> <code>traverse-mcp-x86_64-unknown-linux-gnu.tar.gz</code></li>
+    <li><code>38f50ed95455601776b4709a0c9180534a4728911f2ba56e4c5e13d9e2c4ed08</code> <code>traverse-mcp-aarch64-unknown-linux-gnu.tar.gz</code></li>
+    <li><code>e62480b63e4c9bd6065462648f3fbbb83f10755d22e6d4a932729c40621f7137</code> <code>traverse-mcp-aarch64-apple-darwin.tar.gz</code></li>
+    <li><code>4fc5cc936e001bda66fa996938261220dcc528dcdd4379299d93fcbaebecea79</code> <code>traverse-mcp-x86_64-pc-windows-msvc.zip</code></li>
+  </ul>
+
+  <h2>Prepare a verified cache</h2>
+  <p><a href="https://github.com/traverse-framework/traverse/blob/v0.17.1/docs/mcp-mode-a-release-evidence.md">docs/mcp-mode-a-release-evidence.md</a> at tag v0.17.1 is the pin path (Spec 119 FR-006). <code>sync</code> is the only network step. It writes the Spec 055 synced-state file and records the <code>index-vN</code> release it used. Add one <code>--ref</code> per capability. The doc's example ref is <code>core/core.authorize@^1</code>. Pin a registry release with <code>sync --release index-vN</code>.</p>
+  <pre><code>./traverse-mcp sync --out synced-state.json
+./traverse-mcp prepare-cache --synced-state synced-state.json \\
+  --cache /path/to/verified-registry-cache --ref core/core.authorize@^1
+./traverse-mcp stdio --cache /path/to/verified-registry-cache</code></pre>
+  <p><code>TRAVERSE_MCP_REGISTRY_CACHE</code> set to that cache directory is the same as <code>--cache</code>. Without <code>--cache</code> (or that variable) and without <code>--bundle</code>, startup fails with <code>contributor_bundle_required</code>. <code>./traverse-mcp --version</code> reports the version and the tagged commit SHA.</p>
+
+  <h2>Point an MCP client at it</h2>
+  <p>Use an absolute path to the binary you just verified. <code>stdio</code> has to be the first argument. Omitting it prints the usage line and exits non-zero. For the cache above, the documented args are <code>["stdio", "--cache", "/absolute/path/to/verified-registry-cache"]</code>. Prefer that binary over a <code>cargo build</code> output.</p>
+  <p>Where the config file lives, and the rest of the client setup:</p>
+  <ul>
+    <li><a href="/questions/how-do-i-connect-claude-to-traverse.html">How do I connect Claude to Traverse?</a></li>
+    <li><a href="/questions/how-do-i-connect-cursor-to-traverse.html">How do I connect Cursor to Traverse?</a></li>
+  </ul>
+  <p>The command list is in <a href="https://github.com/traverse-framework/traverse/blob/v0.17.1/docs/mcp-stdio-server.md">docs/mcp-stdio-server.md</a> at the same tag. A shorter page: <a href="/questions/how-does-the-mcp-server-work.html">How does the Traverse MCP server work?</a></p>
+
+  <h2>Contributor checkout</h2>
+  <p>Running from a traverse checkout is a different path. It is not this install. Contributor <code>stdio</code> needs an explicit bundle and does not infer one from the binary's build directory:</p>
+  <pre><code>cargo run -p traverse-mcp -- stdio \\
+  --bundle examples/expedition/registry-bundle/manifest.json</code></pre>
+
+  <p>Sources: the <a href="https://github.com/traverse-framework/traverse/releases/tag/traverse-mcp-v0.17.1"><code>traverse-mcp-v0.17.1</code> release</a>, <a href="https://github.com/traverse-framework/traverse/blob/v0.17.1/docs/mcp-mode-a-release-evidence.md">docs/mcp-mode-a-release-evidence.md</a>, and <a href="https://github.com/traverse-framework/traverse/blob/v0.17.1/docs/mcp-stdio-server.md">docs/mcp-stdio-server.md</a>, all at workspace v0.17.1.</p>`;
+---
+<QuestionLayout
+  title="How do I install the Traverse MCP server?"
+  description="Download the traverse-mcp v0.17.1 binary for Linux x64, Linux arm64, macOS arm64, or Windows x64, check SHA256SUMS, then point an MCP client at it."
+  canonical="https://traverse-framework.com/questions/how-do-i-install-the-traverse-mcp-server.html"
+  category="AI and MCP"
+  relatedLinks={relatedLinks}
+  jsonLd={jsonLd}
+>
+  <Fragment set:html={_body} />
+</QuestionLayout>
