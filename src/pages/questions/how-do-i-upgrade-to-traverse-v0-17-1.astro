@@ -1,0 +1,101 @@
+---
+import QuestionLayout from '@layouts/QuestionLayout.astro';
+
+const jsonLd = JSON.stringify({
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: [{
+    '@type': 'Question',
+    name: 'How do I upgrade to Traverse v0.17.1?',
+    acceptedAnswer: {
+      '@type': 'Answer',
+      text: 'Traverse v0.17.1 is a lockstep patch. The notes say Released 2026-11-13. The GitHub Release was published 2026-11-16. It is the first crates.io and product release of the v0.17.0 changes. v0.17.0 published npm, Swift, Maven, NuGet, MCP and the ONNX runner, then the crates.io publish failed (#1849), so there is no crate 0.17.0 and no runtime-wasm-v0.17.0. Upgrade every host to 0.17.1. Do not pin a crate at 0.17.0. Versus 0.16.x there are three breaking changes: Rust TraverseEmbedderApi::submit and start_compatible take raw JSON text; every host runs one compatible lifecycle in runtime.wasm (one instance at a time, ids {capability_id}-compatible-{n}, compatible_instance_not_active replaces instance_not_found and instance_not_running); Swift, Kotlin and .NET guests receive only the submitted input. Install the CLI with cargo install traverse-cli-rs --version =0.17.1 --locked. The binary is traverse-cli. The crates.io crate named traverse-cli is an unrelated tool. Also install npm traverse-embedder-web@0.17.1. Building or installing from source needs Rust 1.95. runtime.wasm for this cut is on runtime-wasm-v0.17.1, sha256 f2b1bebe89e5a779604feecb3bae2be1f94c6e8f67ab628838e04553f259306d. Package.swift on the v0.17.1 tag still downloads the swift-host-v0.17.0 xcframework.',
+    },
+  }],
+});
+
+const relatedLinks = [
+  { href: '/questions/how-do-i-upgrade-to-traverse-v0-16-0.html', label: 'How do I upgrade to Traverse v0.16.0?' },
+  { href: '/questions/how-do-i-install-the-traverse-mcp-server.html', label: 'How do I install the Traverse MCP server?' },
+  { href: '/questions/where-does-bundleembedder-get-runtime-wasm.html', label: 'Where does BundleEmbedder get runtime.wasm?' },
+  { href: '/blog/traverse-0-17-1-first-product-release.html', label: 'Traverse v0.17.1: the first product release of the v0.17 changes' },
+  { href: '/changelog.html', label: 'Changelog' },
+];
+---
+<QuestionLayout
+  title="How do I upgrade to Traverse v0.17.1?"
+  description="Traverse v0.17.1 is the first crates.io and product release of the v0.17.0 changes. Three breaking changes versus 0.16.x, plus the crate and package versions to install."
+  canonical="https://traverse-framework.com/questions/how-do-i-upgrade-to-traverse-v0-17-1.html"
+  category="Getting started"
+  relatedLinks={relatedLinks}
+  jsonLd={jsonLd}
+>
+  <p><strong>Short answer:</strong> <a href="https://github.com/traverse-framework/traverse/releases/tag/v0.17.1">Traverse v0.17.1</a> is a lockstep patch. The <a href="https://github.com/traverse-framework/traverse/blob/v0.17.1/docs/releases/v0.17.1.md">release notes</a> say Released 2026-11-13. The GitHub Release was published 2026-11-16. It is the first crates.io and product release of the v0.17.0 changes. v0.17.0 published npm, Swift, Maven, NuGet, MCP and the ONNX runner, then the crates.io publish failed (<a href="https://github.com/traverse-framework/traverse/issues/1849">#1849</a>), so it never got Rust crates, a <code>runtime-wasm-v0.17.0</code> artifact, or a product release. Upgrade every host to 0.17.1. Do not pin a crate at 0.17.0. The <a href="https://github.com/orgs/traverse-framework/discussions/1889">announcement</a> is discussion #1889.</p>
+
+  <h2>Install</h2>
+  <p>The CLI crate is <code>traverse-cli-rs</code>. The binary it installs is <code>traverse-cli</code>. The crates.io crate named <code>traverse-cli</code> is an unrelated tool. Install with:</p>
+  <pre><code>cargo install traverse-cli-rs --version =0.17.1 --locked
+npm install traverse-embedder-web@0.17.1</code></pre>
+  <p>Do not run <code>cargo install traverse-cli</code>. That name is not this project. Building or installing this release from source needs Rust 1.95: <code>rust-toolchain.toml</code> at the tag pins channel <code>1.95.0</code>, and the workspace <code>rust-version</code> is <code>1.95</code>.</p>
+
+  <h2>Package versions</h2>
+  <ul>
+    <li><strong>npm:</strong> <code>traverse-embedder-web</code> 0.17.1. npm does not ship <code>runtime.wasm</code>. Copy the release asset and check the digest.</li>
+    <li><strong>Maven Central:</strong> <code>com.traverse-framework:traverse-embedder</code> 0.17.1.</li>
+    <li><strong>nuget.org:</strong> <code>TraverseEmbedder</code> 0.17.1.</li>
+    <li><strong>crates.io:</strong> the announcement lists <code>traverse-contracts</code>, <code>traverse-runtime</code>, <code>traverse-embedder</code>, <code>traverse-registry-sync</code>, <code>traverse-mcp</code>, <code>traverse-cli-rs</code> and <code>traverse-expedition-wasm</code> at 0.17.1. The workspace <code>Cargo.toml</code> at the tag sets those packages to <code>0.17.1</code>. None of them exist at 0.17.0. The notes were cut before publish, so their crates.io checkbox is still open; the November 17 announcement says the crates had landed.</li>
+    <li><strong>Registry crate:</strong> the workspace still pins <code>traverse-registry</code> at <code>=0.31.0</code>. This release does not move it.</li>
+    <li><strong>SwiftPM:</strong> the <a href="https://github.com/traverse-framework/traverse/releases/tag/swift-host-v0.17.1"><code>swift-host-v0.17.1</code></a> xcframework is published (sha256 <code>11ac126b8c7bcaa16c61bee1f48a4cc8246382e51b3190a7120d10c6431555f4</code>). <a href="https://github.com/traverse-framework/traverse/blob/v0.17.1/packages/swift/TraverseEmbedder/Package.swift"><code>Package.swift</code> on the v0.17.1 tag</a> still downloads <code>swift-host-v0.17.0</code> (checksum <code>5df1b149f6e93c548a8425f8791bfb6bf63421d77e847d03e39f84f125d530b7</code>, changelog #1846). On main, <code>Package.swift</code> downloads <code>swift-host-v0.17.1</code>. Announcement #1889 says that pin is #1862 and is not in the tag.</li>
+    <li><strong>MCP binaries:</strong> <a href="https://github.com/traverse-framework/traverse/releases/tag/traverse-mcp-v0.17.1"><code>traverse-mcp-v0.17.1</code></a>. Steps: <a href="/questions/how-do-i-install-the-traverse-mcp-server.html">How do I install the Traverse MCP server?</a></li>
+    <li><strong>ONNX runner:</strong> <a href="https://github.com/traverse-framework/traverse/releases/tag/onnx-runner-v0.17.1"><code>onnx-runner-v0.17.1</code></a>. The announcement says it carries the same bytes as <code>onnx-runner-v0.17.0</code>.</li>
+    <li><strong><code>runtime.wasm</code>:</strong> <a href="https://github.com/traverse-framework/traverse/releases/tag/runtime-wasm-v0.17.1"><code>runtime-wasm-v0.17.1</code></a>. <code>runtime/runtime.wasm.sha256</code> at the tag is <code>f2b1bebe89e5a779604feecb3bae2be1f94c6e8f67ab628838e04553f259306d</code>. There is no <code>runtime-wasm-v0.17.0</code>.</li>
+  </ul>
+
+  <h2>What changed versus 0.16.x</h2>
+  <p>v0.17.0 is the minor that introduced the breaks. v0.17.1 publishes them, plus the packaging fix. The bridge stays <code>runtime-wasm-bridge/1.1.0</code>. No host ABI, guest ABI or bridge ABI version changes, and manifest schemas are unchanged. If you are still on 0.16.x, the <a href="/questions/how-do-i-upgrade-to-traverse-v0-16-0.html">v0.16.0 upgrade</a> is the previous step.</p>
+
+  <h2>Breaking 1: Rust embedder input is raw JSON text</h2>
+  <p>Decision 129, #1826, #1823. <code>TraverseEmbedderApi::submit</code> and <code>start_compatible</code> take <code>&amp;str</code>.</p>
+  <ul>
+    <li>Input that is not JSON is rejected with <code>invalid_input</code>.</li>
+    <li>Input JCS cannot represent (a duplicate member name, a lone surrogate, an unsafe number) is rejected with <code>input_not_canonicalizable</code>, before any guest runs.</li>
+    <li><code>EmbedderErrorCode</code> drops <code>InstanceNotFound</code> and <code>InstanceNotRunning</code>. It adds <code>CompatibleInstanceActive</code>, <code>CompatibleInstanceNotActive</code>, <code>InputNotCanonicalizable</code> and <code>InvalidInput</code>. Update exhaustive matches.</li>
+  </ul>
+
+  <h2>Breaking 2: one compatible lifecycle on every host</h2>
+  <p>Decisions 127, 128 and 129, Spec 072 1.1.0, #1819, #1820, #1823. <code>runtime.wasm</code> runs compatible start, stop and kill, and every host uses that copy. On 0.16.x those exports returned <code>-1</code>.</p>
+  <ul>
+    <li>A capability runs one instance at a time. Instance ids are <code>{"{capability_id}-compatible-{n}"}</code>.</li>
+    <li><code>compatible_instance_not_active</code> replaces <code>instance_not_found</code> and <code>instance_not_running</code>.</li>
+    <li>On the web, <code>compatible_instance_active</code>, <code>input_not_canonicalizable</code> and <code>invalid_input</code> are new codes. The runtime enforces the <code>platforms[]</code> allowlist (<code>platform_not_supported</code>).</li>
+    <li>The started <code>state_changed</code> event's <code>input</code> is the canonical input.</li>
+  </ul>
+
+  <h2>Breaking 3: guests receive only the submitted input</h2>
+  <p>Decision 124, #1794. On Swift, Kotlin and .NET, guests no longer read the <code>{"{target_id, input}"}</code> envelope. A guest written for that envelope must read its input directly.</p>
+  <ul>
+    <li>A <code>target_id</code> other than the initialized capability is rejected with <code>target_not_found</code>.</li>
+    <li>A non-object <code>input</code>, or any extra member, is rejected with <code>ambiguous_submit</code>.</li>
+  </ul>
+
+  <h2>Also in this cut</h2>
+  <ul>
+    <li><strong>Packaging fix (#1849, #1850).</strong> <code>traverse-contracts</code> used <code>include_str!</code> to read the audio-input connector contract from outside the crate, which <code>cargo publish</code> does not package. The crate now embeds a byte-identical copy, with a drift test. A <code>crate-package</code> CI job packages every published crate on each pull request.</li>
+    <li><strong>Model calls stop mid-run</strong> on wasmtime and in the browser (Decisions 104 and 131, Spec 138 0.16.1 and 0.16.2, #1582). Cancellation and deadlines stop <code>model_execute</code> and <code>model_prepare</code>. The browser runs each package's guest in a reused Worker, <code>modelWorker.js</code>, shipped in the npm package, and enforces <code>maxPackageBytes</code>, <code>maxMemoryBytes</code> and <code>maxFuel</code> (registration fails with <code>host_limit_exceeded</code>).</li>
+    <li><strong>Browser model dependencies</strong> (Decision 95, #1835). <code>resolveBrowserModelDependency</code> skips Ollama candidates on a browser placement without an HTTP probe, selects activated exact-ref pins, fails closed when none remain, and records <code>trust_class</code>.</li>
+    <li><strong>Native frame readback</strong> (#1785). <code>ExactModelMediatedConnector::activated()</code> lets a native host read the frame behind <code>output_ref</code> after <code>model.execute</code>.</li>
+    <li><strong>Capability input arrives unchanged</strong> on Swift, Kotlin and .NET (Decision 126, #1795) and on the web (Decision 125, #1802).</li>
+    <li><strong>Web traps.</strong> A guest trap now fails with <code>execution_failed</code> instead of a raw <code>WebAssembly.RuntimeError</code>. If your bundler does not emit <code>modelWorker.js</code>, pass <code>createWorker</code>. <code>createWorker: null</code> runs the guest inline, as before.</li>
+    <li><strong><code>runtime.wasm</code> ships on every cut</strong> (Decision 123, #1784), as <code>runtime-wasm-vX.Y.Z</code>.</li>
+  </ul>
+
+  <h2>What this release does not claim</h2>
+  <ul>
+    <li>v0.17.0 is not a product release. Do not pin a crate at 0.17.0.</li>
+    <li>No host is Certified under Spec 529. The release is still pre-1.0.</li>
+    <li>No host ABI, guest ABI or bridge ABI version change. The bridge stays <code>runtime-wasm-bridge/1.1.0</code>.</li>
+    <li>npm does not ship <code>runtime.wasm</code>.</li>
+  </ul>
+
+  <p>Every change is listed in the <a href="https://github.com/traverse-framework/traverse/blob/v0.17.1/CHANGELOG.md">changelog</a> and the <a href="https://github.com/traverse-framework/traverse/blob/v0.17.1/docs/releases/v0.17.1.md">v0.17.1 release notes</a>. The v0.17.0 behavior is in <a href="https://github.com/traverse-framework/traverse/blob/v0.17.1/docs/releases/v0.17.0.md">docs/releases/v0.17.0.md</a>. Announcement: <a href="https://github.com/orgs/traverse-framework/discussions/1889">Traverse v0.17.1: one compatible lifecycle on every host</a>.</p>
+</QuestionLayout>
