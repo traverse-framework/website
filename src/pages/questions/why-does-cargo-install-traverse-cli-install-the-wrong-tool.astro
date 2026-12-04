@@ -1,0 +1,66 @@
+---
+import QuestionLayout from '@layouts/QuestionLayout.astro';
+
+const relatedLinks = [
+  { href: '/questions/what-is-the-traverse-cli.html', label: 'What is the Traverse CLI?' },
+  { href: '/questions/how-do-i-install-traverse.html', label: 'How do I install Traverse?' },
+  { href: '/questions/how-do-i-install-the-traverse-mcp-server.html', label: 'How do I install the Traverse MCP server?' },
+  { href: '/docs/cli-reference.html', label: 'CLI reference' },
+];
+
+const jsonLd = JSON.stringify({
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: [{
+    '@type': 'Question',
+    name: 'Why does cargo install traverse-cli install the wrong tool?',
+    acceptedAnswer: {
+      '@type': 'Answer',
+      text: 'crates.io traverse-cli is an unrelated Solidity tool (command-line analysis, visualization, and test generation). cargo install traverse-cli installs the wrong binary with the same name. The Traverse CLI crate is traverse-cli-rs. The installed binary is traverse-cli. Traverse v0.17.1 needs Rust 1.95: rustup toolchain install 1.95.0, then cargo +1.95.0 install traverse-cli-rs --version =0.17.1 --locked. On Rust 1.94, pin traverse-cli-rs at =0.15.0. Also install the wasm32-wasip1 target with rustup target add wasm32-wasip1. If the wrong crate is already installed, run cargo uninstall traverse-cli, then install traverse-cli-rs. The site CLI reference (as of v0.10.1) says traverse-cli --help prints help, writes it to stderr, and exits non-zero. The v0.17.1 README documents commands such as registry sync, registry search, and bundle inspect. This page does not quote --help output. traverse-mcp is a separate binary.',
+    },
+  }],
+});
+
+const _body = `<p><strong>Short answer:</strong> <code>cargo install traverse-cli</code> installs a different crate. On crates.io, <code>traverse-cli</code> is an unrelated Solidity tool (command-line analysis, visualization, and test generation). That command installs the wrong binary with the same name. The Traverse CLI crate is <code>traverse-cli-rs</code>. The binary that crate installs is also named <code>traverse-cli</code>.</p>
+
+  <h2>Install the Traverse CLI</h2>
+  <p>Traverse v0.17.1 needs Rust 1.95. The <a href="https://github.com/traverse-framework/traverse/blob/v0.17.1/README.md">v0.17.1 README</a> install is:</p>
+  <pre><code>rustup toolchain install 1.95.0
+cargo +1.95.0 install traverse-cli-rs --version =0.17.1 --locked</code></pre>
+  <p>On Rust 1.94, pin <code>=0.15.0</code> instead:</p>
+  <pre><code>cargo install traverse-cli-rs --version =0.15.0 --locked</code></pre>
+  <p>You also need the <code>wasm32-wasip1</code> target. The <a href="/questions/how-do-i-install-traverse.html">install page</a> adds it this way, so the manual path can compile capabilities to WASM:</p>
+  <pre><code>rustup target add wasm32-wasip1</code></pre>
+  <p>What the CLI is for: <a href="/questions/what-is-the-traverse-cli.html">What is the Traverse CLI?</a></p>
+
+  <h2>Remove the wrong install</h2>
+  <p>If <code>cargo install traverse-cli</code> already ran, uninstall that crate, then install <code>traverse-cli-rs</code>:</p>
+  <pre><code>cargo uninstall traverse-cli
+cargo +1.95.0 install traverse-cli-rs --version =0.17.1 --locked</code></pre>
+  <p>On Rust 1.94, use the <code>=0.15.0</code> pin above instead of 0.17.1.</p>
+
+  <h2>Check the binary</h2>
+  <p>Run <code>traverse-cli --help</code>. The <a href="/docs/cli-reference.html">CLI reference</a> (as of v0.10.1) says that command prints help for the Traverse command surface, that the help text is written to stderr, and that the process exits non-zero. Commands the v0.17.1 README documents include <code>registry sync</code>, <code>registry search</code>, and <code>bundle inspect</code>. This page does not quote <code>--help</code> output.</p>
+
+  <h2>traverse-mcp is a separate binary</h2>
+  <p>The MCP stdio server ships as its own binary, <code>traverse-mcp</code>, separate from this CLI. Install steps: <a href="/questions/how-do-i-install-the-traverse-mcp-server.html">How do I install the Traverse MCP server?</a></p>
+
+  <p>Sources: the <a href="https://github.com/traverse-framework/traverse/blob/v0.17.1/README.md">v0.17.1 README</a> (Install the CLI), <a href="/questions/what-is-the-traverse-cli.html">What is the Traverse CLI?</a>, and <a href="/questions/how-do-i-search-the-traverse-registry.html">How do I search the Traverse registry?</a></p>`;
+---
+<QuestionLayout
+  title="Why does cargo install traverse-cli install the wrong tool?"
+  description="cargo install traverse-cli installs an unrelated Solidity tool. The Traverse CLI crate is traverse-cli-rs. The binary is still named traverse-cli."
+  canonical="https://traverse-framework.com/questions/why-does-cargo-install-traverse-cli-install-the-wrong-tool.html"
+  category="Getting started"
+  relatedLinks={relatedLinks}
+  jsonLd={jsonLd}
+>
+  <Fragment set:html={_body} />
+</QuestionLayout>
+
+<style is:global>
+  .q-layout, .q-main, .q-body { min-width: 0; }
+  .q-body { overflow-wrap: anywhere; }
+  .q-body pre { overflow-x: auto; max-width: 100%; }
+  .q-body pre code { white-space: pre; }
+</style>
