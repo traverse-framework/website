@@ -1,0 +1,175 @@
+---
+import SubpageLayout from '@layouts/SubpageLayout.astro';
+
+const _body = `
+<section class="post-hero">
+  <div class="container">
+    <div class="post-hero-meta">
+      <a href="/blog.html" class="section-label" style="text-decoration:none">Blog</a>
+      <span class="post-date">December 8, 2026</span>
+      <span class="badge">Models</span>
+      <span class="badge">v0.17.1</span>
+    </div>
+    <h1 class="t-h1">Pin what runs, not only what you wrote.</h1>
+    <div class="post-byline">
+      <span>By <strong>Enrico Piovesan</strong></span>
+      <span>4 min read</span>
+    </div>
+  </div>
+</section>
+
+<div class="container">
+  <div class="post-layout">
+
+    <article class="post-prose">
+
+      <p>Two hosts can share one git commit and one lockfile and still execute different capability WASM, a different model package, or a different ONNX runner.</p>
+
+      <p>On <a href="https://github.com/traverse-framework/traverse/releases/tag/v0.17.1">Traverse v0.17.1</a> the host runs a byte string when its digest matches the pin. A signature names the key that attested those bytes. A mismatch fails closed. The short page is <a href="/questions/what-has-to-be-pinned-so-every-traverse-host-runs-the-same-bytes.html">What has to be pinned so every Traverse host runs the same bytes?</a></p>
+
+      <h2 id="capability">The capability that runs</h2>
+
+      <p><a href="https://github.com/traverse-framework/traverse/blob/v0.17.1/docs/verified-registry-reference-lifecycle.md"><code>docs/verified-registry-reference-lifecycle.md</code></a> at tag v0.17.1 is the rule. Sync an index, verify the contract, the artifact, the signature, and the digest, store those bytes under their digest keys, and execute from that cache. Execution does not fetch another version.</p>
+
+      <p>The v0.17.1 README's Mode A commands are:</p>
+
+      <pre><code>./traverse-mcp sync --out synced-state.json
+./traverse-mcp prepare-cache --synced-state synced-state.json --cache traverse-cache --ref core/core.authorize@^1</code></pre>
+
+      <p><code>core/core.authorize@^1</code> is a version range. An exact ref such as <code>=1.0.1</code> accepts only that version. Bytes that do not match the published digest fail with <code>registry_artifact_digest_mismatch</code>. A bad signature fails with <code>registry_signature_unverified</code>. The contract fields are in <a href="/questions/how-do-i-verify-a-signed-capability-artifact.html">How do I verify a signed capability artifact?</a> A version pin and a digest pin are different questions: <a href="/questions/what-is-the-difference-between-an-exact-pin-and-a-version-range.html">exact pin and a version range</a>.</p>
+
+      <h2 id="model">The model that runs</h2>
+
+      <p>A signed package is <code>model.manifest.json</code>, <code>model.wasm</code>, and <code>model.sig.json</code>. The pin is the SHA-256 of the exact manifest bytes. <code>wasm_digest</code> inside that file binds the guest. Apps name the pin in <code>exact_model_dependencies</code>. Execute does not download a substitute. That is <a href="https://github.com/traverse-framework/traverse/blob/v0.17.1/docs/exact-ref-model-execution.md"><code>docs/exact-ref-model-execution.md</code></a>.</p>
+
+      <p><a href="https://github.com/traverse-framework/traverse/blob/v0.17.1/docs/model-packaging-guide.md">The packaging guide</a> at the same tag runs this sequence:</p>
+
+      <pre><code>traverse-cli model digest out/digits/model.manifest.json --json
+traverse-cli model sign out/digits/model.manifest.json --key ~/keys/model-signing.hex
+traverse-cli model verify out/digits --trusted-key &lt;public-key-hex&gt; --model-usage commercial --json
+traverse-cli model pin out/digits --json</code></pre>
+
+      <p>The v0.17.1 README installs the CLI as <code>cargo +1.95.0 install traverse-cli-rs --version =0.17.1 --locked</code>. The binary is <code>traverse-cli</code>. The guide's install block still shows <code>--version =0.16.0</code>. The crates.io crate named <code>traverse-cli</code> is a different tool.</p>
+
+      <p><code>register_package</code> and <code>registerPackage</code> check the Ed25519 signature, that the manifest digest equals exactly one pin, and the WASM digest. Every execute re-hashes the cached bytes. <code>model_evidence.digest</code> is that manifest hash: <a href="/blog/host-result-names-the-model-it-ran.html">The host result names the model it ran</a>. The browser picks an activated <code>exact-ref.wasm-cpu</code> pin and skips Ollama with no HTTP probe: <a href="/blog/browser-skips-ollama-picks-signed-pin.html">The browser skips Ollama and picks a signed model pin</a>. <code>revoked</code> fails with <code>package_revoked</code>. <code>deprecated</code> still runs.</p>
+
+      <p>At tag v0.17.1, <code>TRAVERSE_MODEL_SIGNING_KEYS</code> is empty in <code>crates/traverse-runtime/src/exact_model.rs</code> and in <code>packages/web/TraverseEmbedder/src/exactModel.ts</code>. <code>keys/model-signing/</code> has <code>README.md</code> only. <a href="https://github.com/traverse-framework/traverse/issues/1567">#1567</a> closed on 2026-11-17, after that tag. On main, <a href="https://github.com/traverse-framework/traverse/pull/1883">#1883</a> committed a public key, and <a href="https://github.com/traverse-framework/traverse/issues/1913">#1913</a> (closed 2026-11-19) rotated the first one before any release trusted it. The key on main is <code>keys/model-signing/ed25519-98339458ddb2a5b42ef5fa0d7c836c2c17f05113e1b5e95e0d7c58d8fbbd108b.pub</code>. No release has shipped that list. <code>digits-mlp-1.0.0</code> in the tag uses the test-only key.</p>
+
+      <h2 id="runner">The runner that interprets the model</h2>
+
+      <p><code>traverse-cli model package-onnx</code> copies one guest, <code>runner.wasm</code>, and appends the model. The v0.17.1 packaging guide says the command fails closed unless that file's sha256 is <code>ac5591fac5f37435667169e969f9117cc6f81dc66b73cd74d1aef9000f5d3a0a</code>. Release <a href="https://github.com/traverse-framework/traverse/releases/tag/onnx-runner-v0.17.1"><code>onnx-runner-v0.17.1</code></a> states the same digest. The v0.16.0, v0.16.1, and v0.16.2 runner releases carry those bytes. The guide's curl example still sets <code>VERSION=0.16.0</code>.</p>
+
+      <p><code>tract-onnx</code> 0.23.9 is pinned in <code>crates/traverse-onnx-runner-guest/Cargo.lock</code>. That lockfile records the library the guest was built from. The check at package time is the sha256 of <code>runner.wasm</code>. The runner returns raw values. A chain on top of a pinned model is the December 1 cheque demo: <a href="/blog/handwritten-cheque.html">The model misread the cheque. The money did not move.</a></p>
+
+      <p>Decision 138, on main, describes an <code>onnxruntime-cpu</code> family built from one upstream tag. It is not in v0.17.1, and nothing in it runs. <a href="/blog/one-pinned-onnx-runtime.html">One ONNX Runtime tag for every host. It is not built yet.</a> The web orchestrator is a separate pin: <code>BundleEmbedder</code> checks <code>runtime/runtime.wasm</code> against <code>runtime/runtime.wasm.sha256</code>. The v0.17.1 asset is <code>runtime-wasm-v0.17.1</code>, sha256 <code>f2b1bebe89e5a779604feecb3bae2be1f94c6e8f67ab628838e04553f259306d</code>. The Rust embedder links <code>traverse-runtime</code> and does not ship that file.</p>
+
+      <h2 id="not-claimed">What this does not claim</h2>
+
+      <ul>
+        <li><strong>Decision 138 is not a runner you can call.</strong> The runner in the product is tract <code>onnx-runner-v0.17.1</code>.</li>
+        <li><strong><code>model_evidence</code> names the manifest that ran.</strong> It is not a signature over the output bytes.</li>
+        <li><strong>The production public key is on main.</strong> It is not inside the published v0.17.1 packages. The key id rotated in #1913 is not a trust root.</li>
+        <li><strong>No host is Certified</strong> under Spec 529.</li>
+        <li><strong><code>core/core.authorize@^1</code> selects a version.</strong> The artifact digest is the pin on the bytes.</li>
+      </ul>
+
+      <h2 id="facts-for-agents">Facts for agents</h2>
+
+      <div class="facts-block" id="agent-facts">
+        <ul>
+          <li><strong>What you can check today:</strong> tag v0.17.1, <code>docs/verified-registry-reference-lifecycle.md</code>, <code>docs/exact-ref-model-execution.md</code>, <code>docs/model-packaging-guide.md</code>, and release <code>onnx-runner-v0.17.1</code> (sha256 <code>ac5591fac5f37435667169e969f9117cc6f81dc66b73cd74d1aef9000f5d3a0a</code>).</li>
+          <li><strong>Since when:</strong> signed exact-ref packages on every published host since v0.15.0. This product cut is v0.17.1 (notes say Released 2026-11-13; GitHub Release 2026-11-16). Latest product release as of 2026-12-07.</li>
+          <li><strong>Key status, checked 2026-12-07:</strong> #1567 closed 2026-11-17. #1913 closed 2026-11-19. Tag v0.17.1 has an empty <code>TRAVERSE_MODEL_SIGNING_KEYS</code>. Main has <code>keys/model-signing/ed25519-98339458ddb2a5b42ef5fa0d7c836c2c17f05113e1b5e95e0d7c58d8fbbd108b.pub</code>. #1926 and #1928 (the ONNX Runtime tag and the runner-signing key) are open.</li>
+          <li><strong>Not claimed:</strong> a built <code>onnxruntime-cpu</code> runner, a production key inside the v0.17.1 packages, or a signature over model output.</li>
+          <li><strong>Lead claim:</strong> discover, execute, trace. The agent proposes; the runtime decides.</li>
+        </ul>
+      </div>
+
+    </article>
+
+    <aside class="post-sidebar">
+      <div class="sidebar-card">
+        <div class="sidebar-title">In this post</div>
+        <ul class="toc-list">
+          <li><a href="#capability">The capability that runs</a></li>
+          <li><a href="#model">The model that runs</a></li>
+          <li><a href="#runner">The runner that interprets the model</a></li>
+          <li><a href="#not-claimed">What this does not claim</a></li>
+          <li><a href="#facts-for-agents">Facts for agents</a></li>
+        </ul>
+      </div>
+
+      <div class="sidebar-card">
+        <div class="sidebar-title">Related</div>
+        <ul class="related-list">
+          <li><a href="/questions/what-has-to-be-pinned-so-every-traverse-host-runs-the-same-bytes.html">What has to be pinned so every host runs the same bytes?</a></li>
+          <li><a href="/blog/one-pinned-onnx-runtime.html">One ONNX Runtime tag for every host. It is not built yet.</a></li>
+          <li><a href="/blog/host-result-names-the-model-it-ran.html">The host result names the model it ran</a></li>
+          <li><a href="/blog/browser-skips-ollama-picks-signed-pin.html">The browser skips Ollama and picks a signed model pin</a></li>
+          <li><a href="/blog/handwritten-cheque.html">The model misread the cheque. The money did not move.</a></li>
+        </ul>
+      </div>
+
+      <div class="sidebar-card sidebar-cta">
+        <div class="sidebar-title">Value loop</div>
+        <p>Discover a governed capability, execute known behavior, produce a trace. The agent proposes; the runtime decides.</p>
+        <a href="/questions/what-has-to-be-pinned-so-every-traverse-host-runs-the-same-bytes.html" class="btn btn-primary btn-sm" style="width:100%;text-align:center;display:block">Read the Q&amp;A</a>
+      </div>
+    </aside>
+
+  </div>
+</div>
+
+<section class="cta-band">
+  <div class="container" style="text-align:center">
+    <h2 class="t-h2" style="margin-bottom:0.75rem">Same digest, or the host refuses.</h2>
+    <p class="t-body t-muted" style="margin-bottom:2rem;max-width:480px;margin-left:auto;margin-right:auto">v0.17.1 pins the capability artifact, the signed model manifest, and one ONNX runner guest. The cross-host ONNX Runtime family is still on main.</p>
+    <div style="display:flex;gap:1rem;justify-content:center;flex-wrap:wrap">
+      <a href="/questions/what-has-to-be-pinned-so-every-traverse-host-runs-the-same-bytes.html" class="btn btn-primary">Read the Q&amp;A</a>
+      <a href="https://github.com/traverse-framework/traverse/blob/v0.17.1/docs/model-packaging-guide.md" class="btn btn-ghost">Read the packaging guide</a>
+    </div>
+  </div>
+</section>
+`;
+---
+<SubpageLayout
+  title="Pin what runs, not only what you wrote. | Traverse Blog"
+  description="On Traverse v0.17.1 the host runs a capability, a signed model, and the ONNX runner only when the digest matches. A lockfile pins the build. The artifact pin is the bytes."
+  canonical="https://traverse-framework.com/blog/pin-what-runs.html"
+  crumbs={[{ label: 'Home', href: '/' }, { label: 'Blog', href: '/blog.html' }]}
+>
+  <style is:global slot="head">.post-hero-meta { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1.25rem; flex-wrap: wrap; }
+    .post-date { font-family: var(--font-mono); font-size: 0.78rem; color: var(--fg-muted); }
+    .post-hero h1 { max-width: 760px; margin-bottom: 1.5rem; }
+    .post-byline { display: flex; align-items: center; gap: 1.5rem; font-family: var(--font-body); font-size: 0.875rem; color: var(--fg-muted); flex-wrap: wrap; }
+    .post-byline strong { color: var(--fg); font-weight: 500; }
+    .post-layout { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 4rem; padding: 3.5rem 0 5rem; align-items: start; }
+    @media (max-width: 900px) { .post-layout { grid-template-columns: minmax(0, 1fr); gap: 2.5rem; } .post-sidebar { order: -1; } }
+    .post-prose { max-width: 680px; min-width: 0; font-family: var(--font-body); font-size: 1rem; line-height: 1.75; color: var(--fg); overflow-wrap: anywhere; }
+    .post-prose p { margin: 0 0 1.4rem; }
+    .post-prose h2 { font-family: var(--font-display); font-size: 1.35rem; font-weight: 600; margin: 2.5rem 0 1rem; color: var(--fg); }
+    .post-prose ol, .post-prose ul { margin: 0 0 1.4rem 1.25rem; }
+    .post-prose li { margin-bottom: 0.5rem; }
+    .post-prose a { color: var(--accent); text-decoration: underline; text-decoration-color: var(--accent-dim); }
+    .post-prose a:hover { text-decoration-color: var(--accent); }
+    .post-prose code { font-family: var(--font-mono); font-size: 0.85em; background: var(--bg-elevated); padding: 0.15em 0.4em; border-radius: 4px; color: var(--accent); }
+    .post-prose pre { background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 8px; padding: 0.9rem 1rem; overflow-x: auto; margin: 0 0 1.4rem; }
+    .post-prose pre code { background: none; padding: 0; color: var(--fg); }
+    .callout { background: var(--bg-elevated); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 0 8px 8px 0; padding: 1rem 1.25rem; margin: 1.75rem 0; font-size: 0.92rem; color: var(--fg-muted); line-height: 1.6; }
+    .facts-block { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 1.1rem 1.25rem; margin: 1.25rem 0 1.75rem; }
+    .facts-block ul { margin: 0; padding-left: 1.1rem; }
+    .facts-block li { margin-bottom: 0.45rem; font-size: 0.9rem; color: var(--fg-muted); line-height: 1.55; }
+    .facts-block li strong { color: var(--fg); font-weight: 600; }
+    .post-sidebar { position: sticky; top: calc(var(--nav-h) + 2rem); display: flex; flex-direction: column; gap: 1.5rem; }
+    .sidebar-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 1.25rem; }
+    .sidebar-title { font-family: var(--font-display); font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--fg-muted); margin-bottom: 0.9rem; }
+    .toc-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+    .toc-list a { font-family: var(--font-body); font-size: 0.83rem; color: var(--fg-muted); text-decoration: none; display: block; padding: 0.2rem 0.6rem; border-left: 2px solid transparent; transition: color 0.15s, border-color 0.15s; }
+    .toc-list a:hover { color: var(--fg); border-left-color: var(--accent); }
+    .related-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.6rem; }
+    .related-list a { font-family: var(--font-body); font-size: 0.83rem; color: var(--fg-muted); text-decoration: none; line-height: 1.4; }
+    .related-list a:hover { color: var(--accent); }
+    .sidebar-cta { background: linear-gradient(135deg, var(--bg-elevated), var(--bg-card)); border-color: var(--accent-dim); }
+    .sidebar-cta p { font-family: var(--font-body); font-size: 0.83rem; color: var(--fg-muted); margin: 0 0 1rem; line-height: 1.55; }</style>
+  <Fragment set:html={_body} />
+</SubpageLayout>
