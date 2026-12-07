@@ -1,0 +1,60 @@
+---
+import QuestionLayout from '@layouts/QuestionLayout.astro';
+
+const jsonLd = JSON.stringify({
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: [{
+    '@type': 'Question',
+    name: 'What has to be pinned so every Traverse host runs the same bytes?',
+    acceptedAnswer: {
+      '@type': 'Answer',
+      text: 'On Traverse v0.17.1, pin the bytes that execute. A capability pin is artifact.digest on contract.json, checked when the registry cache is prepared, with an Ed25519 signature.json. A signed model pin is the SHA-256 of the exact model.manifest.json, checked at registerPackage and re-hashed on every execute. The ONNX path copies one runner.wasm, sha256 ac5591fac5f37435667169e969f9117cc6f81dc66b73cd74d1aef9000f5d3a0a, from onnx-runner-v0.17.1. A lockfile pins the build. It does not replace those checks. The cross-host onnxruntime-cpu family in Decision 138 is on main and does not run. The production model-signing public key is on main and is not inside the published v0.17.1 packages.',
+    },
+  }],
+});
+
+const relatedLinks = [
+  { href: '/blog/pin-what-runs.html', label: 'Pin what runs, not only what you wrote.' },
+  { href: '/questions/how-do-i-verify-a-signed-capability-artifact.html', label: 'How do I verify a signed capability artifact?' },
+  { href: '/questions/how-do-i-verify-a-traverse-model-package-signature.html', label: 'How do I verify a Traverse model package signature?' },
+  { href: '/questions/how-does-the-same-signed-model-package-run-on-every-traverse-host.html', label: 'How does the same signed model package run on every host?' },
+  { href: '/blog/one-pinned-onnx-runtime.html', label: 'One ONNX Runtime tag for every host. It is not built yet.' },
+  { href: 'https://github.com/traverse-framework/traverse/blob/v0.17.1/docs/exact-ref-model-execution.md', label: 'Exact-ref model execution (v0.17.1)' },
+  { href: 'https://github.com/traverse-framework/traverse/blob/v0.17.1/docs/model-packaging-guide.md', label: 'Model packaging guide (v0.17.1)' },
+  { href: 'https://github.com/traverse-framework/traverse/blob/v0.17.1/docs/verified-registry-reference-lifecycle.md', label: 'Verified registry reference lifecycle (v0.17.1)' },
+];
+---
+<QuestionLayout
+  title="What has to be pinned so every Traverse host runs the same bytes?"
+  description="On v0.17.1, pin the capability artifact, the signed model manifest, and one ONNX runner guest by digest. A lockfile pins the build. Decision 138's runner family does not run yet."
+  canonical="https://traverse-framework.com/questions/what-has-to-be-pinned-so-every-traverse-host-runs-the-same-bytes.html"
+  category="Runtime and architecture"
+  relatedLinks={relatedLinks}
+  jsonLd={jsonLd}
+>
+  <p><strong>Short answer:</strong> on <a href="https://github.com/traverse-framework/traverse/releases/tag/v0.17.1">Traverse v0.17.1</a>, pin the bytes that execute. The capability pin is <code>artifact.digest</code>. The model pin is the SHA-256 of <code>model.manifest.json</code>. The ONNX packager accepts one <code>runner.wasm</code>. A mismatch fails closed. The write-up is <a href="/blog/pin-what-runs.html">Pin what runs, not only what you wrote.</a></p>
+
+  <h2>The capability artifact</h2>
+  <p><a href="https://github.com/traverse-framework/traverse/blob/v0.17.1/docs/verified-registry-reference-lifecycle.md"><code>docs/verified-registry-reference-lifecycle.md</code></a> says the host syncs an index, verifies the contract, artifact, signature, and digest, then executes only from that cache. Execution does not fetch another version. An exact ref such as <code>=1.0.1</code> accepts only that version. Prepared bytes that do not match the published digest fail with <code>registry_artifact_digest_mismatch</code>. A signature that does not verify fails with <code>registry_signature_unverified</code>.</p>
+  <p>The v0.17.1 README's Mode A example is <code>traverse-mcp sync</code>, then <code>prepare-cache --ref core/core.authorize@^1</code>. That ref is a version range. The digest on the resolved contract is the pin on the WASM. <code>signature.json</code> is the registry's Ed25519 attestation. Details: <a href="/questions/how-do-i-verify-a-signed-capability-artifact.html">How do I verify a signed capability artifact?</a></p>
+
+  <h2>The signed model</h2>
+  <p>A package is <code>model.manifest.json</code>, <code>model.wasm</code>, and <code>model.sig.json</code>. The pin digest is the SHA-256 of the exact manifest bytes, so one hash covers identity, rights, limits, and, through <code>wasm_digest</code>, the guest. <code>register_package</code> / <code>registerPackage</code> checks the signature, that the digest equals exactly one pin, and the WASM digest. Every execute re-hashes the cached bytes. <code>model_evidence.digest</code> is that manifest hash. The field list is <a href="/blog/host-result-names-the-model-it-ran.html">The host result names the model it ran</a>. The browser selects an activated exact-ref pin in <a href="/blog/browser-skips-ollama-picks-signed-pin.html">The browser skips Ollama and picks a signed model pin</a>.</p>
+  <p>The packaging guide's commands are <code>traverse-cli model digest</code>, <code>model sign</code>, <code>model verify</code>, and <code>model pin</code>. The CLI crate is <code>traverse-cli-rs</code> (binary <code>traverse-cli</code>): <code>cargo +1.95.0 install traverse-cli-rs --version =0.17.1 --locked</code>. The guide at tag v0.17.1 still shows <code>--version =0.16.0</code> in that block.</p>
+  <p>At tag v0.17.1, <code>TRAVERSE_MODEL_SIGNING_KEYS</code> is empty in <code>exact_model.rs</code> and in <code>exactModel.ts</code>, and <code>keys/model-signing/</code> has no <code>.pub</code> file. On main, after <a href="https://github.com/traverse-framework/traverse/pull/1883">#1883</a> and the rotation in <a href="https://github.com/traverse-framework/traverse/issues/1913">#1913</a> (closed 2026-11-19), the committed public key is <code>keys/model-signing/ed25519-98339458ddb2a5b42ef5fa0d7c836c2c17f05113e1b5e95e0d7c58d8fbbd108b.pub</code>. No product release has shipped that list. <a href="https://github.com/traverse-framework/traverse/issues/1567">#1567</a> closed on 2026-11-17. The key id named in that close was rotated before any release trusted it. Do not add it to a trust list. <code>digits-mlp-1.0.0</code> in the v0.17.1 tag uses the test-only key.</p>
+
+  <h2>The ONNX runner</h2>
+  <p><code>model package-onnx</code> copies <code>runner.wasm</code> and appends the model. The v0.17.1 packaging guide says the command fails closed unless the guest sha256 is <code>ac5591fac5f37435667169e969f9117cc6f81dc66b73cd74d1aef9000f5d3a0a</code>. Release <a href="https://github.com/traverse-framework/traverse/releases/tag/onnx-runner-v0.17.1"><code>onnx-runner-v0.17.1</code></a> states that digest. The same bytes are on the v0.16.0, v0.16.1, and v0.16.2 runner releases. <code>tract-onnx</code> 0.23.9 is pinned in <code>crates/traverse-onnx-runner-guest/Cargo.lock</code>. That is the library the guest was built from. The package-time check is the sha256 of <code>runner.wasm</code>.</p>
+  <p>Decision 138's <code>onnxruntime-cpu</code> family, one upstream tag bundled in every host, is on main and is not in v0.17.1. <a href="https://github.com/traverse-framework/traverse/issues/1926">#1926</a> and <a href="https://github.com/traverse-framework/traverse/issues/1928">#1928</a> were open on 2026-12-07. <a href="/blog/one-pinned-onnx-runtime.html">One ONNX Runtime tag for every host. It is not built yet.</a></p>
+  <p>Web <code>BundleEmbedder</code> also checks <code>runtime/runtime.wasm</code> against <code>runtime/runtime.wasm.sha256</code>. The v0.17.1 file is <code>runtime-wasm-v0.17.1</code>, sha256 <code>f2b1bebe89e5a779604feecb3bae2be1f94c6e8f67ab628838e04553f259306d</code>. The Rust embedder links <code>traverse-runtime</code> and does not ship that file.</p>
+
+  <h2>What this does not claim</h2>
+  <p>A matching lockfile is not a matching runner. <code>model_evidence</code> is not a signature over the output. The production public key on main is not in the published 0.17.1 packages. No host is Certified. A version range selects a version. The artifact digest is what fixes the bytes.</p>
+</QuestionLayout>
+
+<style is:global>
+  .q-layout { min-width: 0; }
+  .q-main { min-width: 0; }
+  .q-body, .q-body code { overflow-wrap: anywhere; }
+</style>
