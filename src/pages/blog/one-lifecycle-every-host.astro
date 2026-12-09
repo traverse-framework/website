@@ -1,0 +1,228 @@
+---
+import SubpageLayout from '@layouts/SubpageLayout.astro';
+
+const _body = `
+<section class="post-hero">
+  <div class="container">
+    <div class="post-hero-meta">
+      <a href="/blog.html" class="section-label" style="text-decoration:none">Blog</a>
+      <span class="post-date">December 10, 2026</span>
+      <span class="badge">Demo</span>
+      <span class="badge">v0.17.1</span>
+    </div>
+    <h1 class="t-h1">Kill it on any host, get the same answer back</h1>
+    <div class="post-byline">
+      <span>By <strong>Enrico Piovesan</strong></span>
+      <span>5 min read</span>
+    </div>
+  </div>
+</section>
+
+<div class="container">
+  <div class="post-layout">
+
+    <article class="post-prose">
+
+      <p>Every platform team that wraps native code (a camera, a card reader, a scanner screen) writes its own start, stop and kill bookkeeping, and the copies drift apart.</p>
+
+      <p>Traverse v0.17.1 returns the same instance ids, the same lifecycle events, and the same refusal codes for all 11 steps across 6 host runs: Node, Deno, headless Chromium, native Rust in two postures, and .NET 8. The <a href="https://github.com/traverse-framework/weekly-demos/tree/main/2026-12-04-one-lifecycle-every-host">2026-12-04 demo</a> records that in <code>proof/compare.json</code> (<code>lifecycle_identical_all_hosts: true</code>). Q&amp;A: <a href="/questions/how-do-i-get-the-same-start-stop-and-kill-behavior-on-web-native-and-dotnet-hosts.html">How do I get the same start, stop and kill behavior on web, native and .NET hosts?</a></p>
+
+      <div class="callout">
+        <strong>One Rust module. Two ways it is packaged.</strong> The state machine is one module in Traverse, <code>traverse-contracts::compatible_lifecycle</code>. It runs inside <code>runtime.wasm</code> on the web hosts and on .NET. The Rust embedder compiles that same module natively. Run it with <code>./run.sh</code> (Node 22+). A missing Deno, Chrome, Rust, or .NET SDK is skipped.
+      </div>
+
+      <h2 id="steps">What the 11 steps return</h2>
+
+      <p>The scene is a checkout scanner. The session starts, a second start is refused, a plain <code>submit</code> is refused, the running session is killed, a late kill and a stop with nothing running are refused, the next session gets a new id, a lone surrogate is refused before any wrapper sees it, an iOS-only capability is refused, and an invented capability is refused. Every host reads the same steps and the same input bytes from <code>scenario.json</code>.</p>
+
+      <div class="verify-table-wrap">
+        <table class="verify-table">
+          <thead>
+            <tr><th>Step</th><th>Call</th><th>Every recorded host</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>1</td><td>start <code>demo.checkout-scanner</code> with <code>{ "lane": 3, "customer": "walk-in", "amount_minor": 1250 }</code></td><td><code>started</code>, id <code>demo.checkout-scanner-compatible-1</code>. The start event input is <code>{"amount_minor":1250,"customer":"walk-in","lane":3}</code></td></tr>
+            <tr><td>2</td><td>start it again while it runs</td><td><code>error</code>, <code>compatible_instance_active</code></td></tr>
+            <tr><td>3</td><td><code>submit</code> on that capability</td><td><code>rejected</code>, <code>compatible_lifecycle_required</code></td></tr>
+            <tr><td>4</td><td>kill the running id</td><td><code>killed</code>, event <code>killed demo.checkout-scanner-compatible-1</code></td></tr>
+            <tr><td>5</td><td>kill that same id again</td><td><code>error</code>, <code>compatible_instance_not_active</code>, no lifecycle event</td></tr>
+            <tr><td>6</td><td>stop with nothing running</td><td><code>error</code>, <code>compatible_instance_not_active</code></td></tr>
+            <tr><td>7</td><td>start the next session</td><td><code>started</code>, id <code>demo.checkout-scanner-compatible-2</code> (the first id is not reused)</td></tr>
+            <tr><td>8</td><td>stop that id</td><td><code>stopped</code>, event <code>stopped demo.checkout-scanner-compatible-2</code></td></tr>
+            <tr><td>9</td><td>start with a lone surrogate (<code>\\ud800</code>)</td><td><code>error</code>, <code>input_not_canonicalizable</code></td></tr>
+            <tr><td>10</td><td>start <code>demo.ios-haptics</code></td><td><code>error</code>, <code>platform_not_supported</code></td></tr>
+            <tr><td>11</td><td>start <code>demo.force-checkout</code></td><td><code>error</code>, <code>capability_not_compatible</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>The compared fields are status, error code, instance id, and lifecycle events. <code>proof/compare.json</code> was generated <code>2026-12-04T22:26:09.794Z</code>, with Node as the reference. Each of the six runs has <code>steps_matching_node: 11</code> and an empty <code>mismatched</code> list.</p>
+
+      <h2 id="hosts">Where that module ran</h2>
+
+      <div class="verify-table-wrap">
+        <table class="verify-table">
+          <thead>
+            <tr><th>Host run</th><th>Package and engine</th><th>How it loads</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Node v22.23.4</td><td>npm <code>traverse-embedder-web@0.17.1</code>, <code>runtime.wasm</code> on V8</td><td><code>NodeFsBundleLoader</code></td></tr>
+            <tr><td>Deno 2.9.8</td><td>the same npm package, <code>runtime.wasm</code> on V8</td><td><code>FetchBundleLoader</code> over HTTP</td></tr>
+            <tr><td>Headless Chromium 156.0.0.0</td><td>the same npm package, in the live page</td><td><code>FetchBundleLoader</code></td></tr>
+            <tr><td>Native Rust, <code>SecurityPosture::production</code></td><td>crates.io <code>traverse-embedder</code> 0.17.1, <code>traverse-runtime</code> plus wasmtime 48</td><td><code>BundleEmbedder::init</code>. The lifecycle is compiled natively, not inside <code>runtime.wasm</code></td></tr>
+            <tr><td>Native Rust, <code>SecurityPosture::development</code></td><td>the same crate and engine</td><td>the same native path</td></tr>
+            <tr><td>.NET 8.0.34</td><td>NuGet <code>TraverseEmbedder</code> 0.17.1, <code>runtime.wasm</code> on Wasmtime .NET 44</td><td>the host builds the bridge init header per capability, the way the package's own tests do</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>Web and .NET load the same <code>runtime.wasm</code> from release <code>runtime-wasm-v0.17.1</code>, sha256 <code>f2b1bebe89e5a779604feecb3bae2be1f94c6e8f67ab628838e04553f259306d</code>, digest-checked. <code>fetch.sh</code> downloads that file. <code>hosts/make-bundle.mjs</code> refuses bytes that differ from the release digest. The demo executes no catalog capability, so it ships no catalog.</p>
+
+      <h2 id="run">How to run it</h2>
+
+      <p>Node 22+ is required. Deno, Chrome, Rust 1.95+, and the .NET 8 SDK are used when they are present.</p>
+
+      <p><code>./run.sh</code> or <code>npm run demo</code>. The live page is <code>http://127.0.0.1:8781</code> (<code>KEEP_SERVER=1 ./run.sh</code>, or <code>npm start</code>; set <code>PORT</code> for another port). The static report is <code>docs/report.html</code> in the demo folder. Rust and .NET build output stays outside the tree. The README's runtime check on 2026-12-04 (4:10 PM, UTC-6) says the latest release is still v0.17.1.</p>
+
+      <h2 id="honest">Honest box</h2>
+
+      <ul>
+        <li><code>demo.checkout-scanner</code> and <code>demo.ios-haptics</code> are demo-local compatible-mode wrappers. The platform code lives in the host app. Traverse owns the lifecycle. They carry no WASM. There is no real scanner. "Kill mid-run" means killing a running session. It does not interrupt WASM instructions. That is the <a href="/blog/kill-switch.html">Nov 13 kill-switch demo</a>.</li>
+        <li>Native Rust runs <code>traverse-contracts::compatible_lifecycle</code> natively, not inside <code>runtime.wasm</code>. Same Rust source. Different packaging.</li>
+        <li>.NET needs about 20 lines of <code>runtime.wasm</code> setup. The package has no bundle loader, so <code>dotnet/Program.cs</code> builds the init header itself and reads codes from the runtime error text (<code>code</code> or <code>code: detail</code>), split the way the web embedder splits it. In <code>proof/compare.json</code> the .NET <code>error_events</code> list is empty on every refusal step. The <code>code</code> field still matches, <code>diffs</code> is empty, and <code>matches_node</code> is true.</li>
+        <li>Swift and Kotlin were not run. The README says this box had no macOS or Android device, and the Kotlin package is an Android library.</li>
+        <li>Scope is the compatible lifecycle only: start, stop, kill, and their refusals.</li>
+        <li>No model, no signing keys, no catalog capability. Public data only.</li>
+      </ul>
+
+      <h2 id="open">What is still open</h2>
+
+      <p>Checked 2026-12-09. <a href="https://github.com/traverse-framework/traverse/issues/1946">#1946</a> through <a href="https://github.com/traverse-framework/traverse/issues/1951">#1951</a> were open. They were filed from this demo. The published <code>scenario.json</code> and <code>proof/compare.json</code> contain the 11 steps above and nothing else. The issues describe further steps, and they say those steps live in a 17-step <code>scenario.json</code>. That longer file is not in the public tree.</p>
+
+      <ul>
+        <li><a href="https://github.com/traverse-framework/traverse/issues/1946">#1946</a>. .NET <code>TraverseEmbedder</code> 0.17.1 accepts a submit field the contract forbids (<code>override: true</code> on <code>formatting.format-currency@1.2.0</code>) and runs the guest. The issue reports the guest returned <code>{"formatted":"$12.50","supported":true}</code>. Web refuses <code>invalid_input</code>. Native Development refuses <code>request_invalid</code>.</li>
+        <li><a href="https://github.com/traverse-framework/traverse/issues/1947">#1947</a>. Native Production refuses the unsigned catalog WASM and reports <code>contract_violation</code>. The message says artifact signature verification failed before execution.</li>
+        <li><a href="https://github.com/traverse-framework/traverse/issues/1948">#1948</a>. The same extra field is <code>invalid_input</code> on web and <code>request_invalid</code> on native Development. The issue says the web package documents its codes as wire-identical to the Rust SDK.</li>
+        <li><a href="https://github.com/traverse-framework/traverse/issues/1949">#1949</a>. Embedded Trace API phases differ for the same call: one phase on web (<code>completed</code> or <code>error</code>), 7 or 8 phases on native. The issue says outcomes match, and that <code>browser</code> versus <code>local</code> placement is expected. .NET has no Trace API (<a href="https://github.com/traverse-framework/traverse/issues/1951">#1951</a>).</li>
+        <li><a href="https://github.com/traverse-framework/traverse/issues/1950">#1950</a>. .NET shutdown publishes no <code>killed</code> event for a running compatible instance. A call after shutdown returns the raw runtime text <code>not initialized</code> instead of <code>runtime_stopped</code>. The issue says the 11 steps before shutdown match.</li>
+        <li><a href="https://github.com/traverse-framework/traverse/issues/1951">#1951</a>. .NET <code>TraverseEmbedder</code> has no bundle loader, no Embedded Trace API (<code>traceList</code> / <code>traceGet</code>), and no structured error code on <code>TraverseBridgeException</code> (an int status plus raw JSON text). The issue also says the Swift and Kotlin packages have no Trace API. They were not run in this demo.</li>
+      </ul>
+
+      <p>The issues name Node v24.22.1 for those further steps. The published <code>proof/compare.json</code> records <code>node v22.23.4</code> for the 11 lifecycle steps. There is no second compare file in the public tree that reconciles the two.</p>
+
+      <h2 id="not-claimed">What this does not claim</h2>
+
+      <ul>
+        <li><strong>Not a scanner, and not WASM interruption.</strong> The wrappers carry no WASM. Killing the session does not stop WASM instructions mid-instruction.</li>
+        <li><strong>Not one <code>runtime.wasm</code> process on the Rust embedder.</strong> Native Rust links the lifecycle module. Web and .NET run it inside <code>runtime.wasm</code>.</li>
+        <li><strong>Not Swift or Kotlin.</strong> Those hosts were not in the six runs.</li>
+        <li><strong>Not the whole embedder surface.</strong> The matching result is the 11 lifecycle steps. Contract input, catalog signatures, trace phases, and shutdown are open in #1946 through #1951, and they are not rows in the published compare file.</li>
+        <li><strong>Not a catalog capability, a model, or a signing key.</strong></li>
+      </ul>
+
+      <h2 id="facts-for-agents">Facts for agents</h2>
+
+      <div class="facts-block" id="agent-facts">
+        <ul>
+          <li><strong>What you can check today:</strong> public demo <a href="https://github.com/traverse-framework/weekly-demos/tree/main/2026-12-04-one-lifecycle-every-host"><code>weekly-demos/2026-12-04-one-lifecycle-every-host</code></a>. <code>proof/compare.json</code> (<code>2026-12-04T22:26:09.794Z</code>) has <code>lifecycle_identical_all_hosts: true</code> for 11 steps on node v22.23.4, deno 2.9.8, HeadlessChrome/156.0.0.0, native Rust production, native Rust development, and .NET 8.0.34.</li>
+          <li><strong>Pins:</strong> Traverse v0.17.1. npm <code>traverse-embedder-web@0.17.1</code>. crates.io <code>traverse-embedder</code> 0.17.1. NuGet <code>TraverseEmbedder</code> 0.17.1. <code>runtime-wasm-v0.17.1</code> sha256 <code>f2b1bebe89e5a779604feecb3bae2be1f94c6e8f67ab628838e04553f259306d</code>. Module <code>traverse-contracts::compatible_lifecycle</code>.</li>
+          <li><strong>Run:</strong> <code>./run.sh</code> or <code>npm run demo</code>. Node 22+ required. Missing Deno, Chrome, Rust 1.95+, or the .NET 8 SDK is skipped.</li>
+          <li><strong>Open on 2026-12-09:</strong> traverse#1946 through #1951. Published <code>scenario.json</code> has 11 steps. The issues' steps 12 through 17 are not in that file.</li>
+          <li><strong>Not claimed:</strong> a real scanner, WASM instruction interruption, a Swift or Kotlin run, a .NET bundle loader, a .NET Trace API, structured .NET error codes, or identical behavior outside the 11 lifecycle steps.</li>
+          <li><strong>Lead claim:</strong> discover, execute, trace. The agent proposes; the runtime decides.</li>
+        </ul>
+      </div>
+
+    </article>
+
+    <aside class="post-sidebar">
+      <div class="sidebar-card">
+        <div class="sidebar-title">In this post</div>
+        <ul class="toc-list">
+          <li><a href="#steps">What the 11 steps return</a></li>
+          <li><a href="#hosts">Where that module ran</a></li>
+          <li><a href="#run">How to run it</a></li>
+          <li><a href="#honest">Honest box</a></li>
+          <li><a href="#open">What is still open</a></li>
+          <li><a href="#not-claimed">What this does not claim</a></li>
+          <li><a href="#facts-for-agents">Facts for agents</a></li>
+        </ul>
+      </div>
+
+      <div class="sidebar-card">
+        <div class="sidebar-title">Related</div>
+        <ul class="related-list">
+          <li><a href="/questions/how-do-i-get-the-same-start-stop-and-kill-behavior-on-web-native-and-dotnet-hosts.html">How do I get the same start, stop and kill behavior on web, native and .NET hosts?</a></li>
+          <li><a href="/questions/who-owns-the-compatible-capability-lifecycle.html">Who owns the compatible-capability lifecycle?</a></li>
+          <li><a href="/blog/kill-switch.html">A governed model call you can actually stop</a></li>
+          <li><a href="https://github.com/traverse-framework/traverse/issues/1951">Issue #1951</a></li>
+        </ul>
+      </div>
+
+      <div class="sidebar-card sidebar-cta">
+        <div class="sidebar-title">Value loop</div>
+        <p>Discover a governed capability, execute known behavior, produce a trace. The agent proposes; the runtime decides.</p>
+        <a href="/questions/how-do-i-get-the-same-start-stop-and-kill-behavior-on-web-native-and-dotnet-hosts.html" class="btn btn-primary btn-sm" style="width:100%;text-align:center;display:block">Read the Q&amp;A</a>
+      </div>
+    </aside>
+
+  </div>
+</div>
+
+<section class="cta-band">
+  <div class="container" style="text-align:center">
+    <h2 class="t-h2" style="margin-bottom:0.75rem">Same id. Same event. Same refusal.</h2>
+    <p class="t-body t-muted" style="margin-bottom:2rem;max-width:480px;margin-left:auto;margin-right:auto">Eleven lifecycle steps match on the six recorded hosts. The gaps outside those steps are open issues.</p>
+    <div style="display:flex;gap:1rem;justify-content:center;flex-wrap:wrap">
+      <a href="https://github.com/traverse-framework/weekly-demos/tree/main/2026-12-04-one-lifecycle-every-host" class="btn btn-primary">Open the demo</a>
+      <a href="/questions/how-do-i-get-the-same-start-stop-and-kill-behavior-on-web-native-and-dotnet-hosts.html" class="btn btn-ghost">Read the Q&amp;A</a>
+    </div>
+  </div>
+</section>
+`;
+---
+<SubpageLayout
+  title="Kill it on any host, get the same answer back | Traverse Blog"
+  description="Weekly demo, Dec 10: Traverse v0.17.1 returns the same instance ids, lifecycle events, and refusal codes for 11 start, stop, and kill steps on Node, Deno, Chromium, native Rust (two postures), and .NET 8. One Rust module runs in runtime.wasm on web and .NET and is compiled natively in the Rust embedder. Open gaps: traverse#1946 through #1951."
+  canonical="https://traverse-framework.com/blog/one-lifecycle-every-host.html"
+  crumbs={[{ label: 'Home', href: '/' }, { label: 'Blog', href: '/blog.html' }]}
+>
+  <style is:global slot="head">.post-hero-meta { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1.25rem; flex-wrap: wrap; }
+    .post-date { font-family: var(--font-mono); font-size: 0.78rem; color: var(--fg-muted); }
+    .post-hero h1 { max-width: 760px; margin-bottom: 1.5rem; }
+    .post-byline { display: flex; align-items: center; gap: 1.5rem; font-family: var(--font-body); font-size: 0.875rem; color: var(--fg-muted); flex-wrap: wrap; }
+    .post-byline strong { color: var(--fg); font-weight: 500; }
+    .post-layout { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 4rem; padding: 3.5rem 0 5rem; align-items: start; }
+    @media (max-width: 900px) { .post-layout { grid-template-columns: minmax(0, 1fr); gap: 2.5rem; } .post-sidebar { order: -1; } }
+    .post-prose { max-width: 680px; min-width: 0; font-family: var(--font-body); font-size: 1rem; line-height: 1.75; color: var(--fg); overflow-wrap: anywhere; }
+    .post-prose p { margin: 0 0 1.4rem; }
+    .post-prose h2 { font-family: var(--font-display); font-size: 1.35rem; font-weight: 600; margin: 2.5rem 0 1rem; color: var(--fg); }
+    .post-prose ol, .post-prose ul { margin: 0 0 1.4rem 1.25rem; }
+    .post-prose li { margin-bottom: 0.5rem; }
+    .post-prose a { color: var(--accent); text-decoration: underline; text-decoration-color: var(--accent-dim); }
+    .post-prose a:hover { text-decoration-color: var(--accent); }
+    .post-prose code { font-family: var(--font-mono); font-size: 0.85em; background: var(--bg-elevated); padding: 0.15em 0.4em; border-radius: 4px; color: var(--accent); }
+    .callout { background: var(--bg-elevated); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 0 8px 8px 0; padding: 1rem 1.25rem; margin: 1.75rem 0; font-size: 0.92rem; color: var(--fg-muted); line-height: 1.6; }
+    .verify-table-wrap { overflow-x: auto; margin: 1.75rem 0; border: 1px solid var(--border); border-radius: 10px; }
+    .verify-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+    .verify-table th { text-align: left; padding: 0.7rem 1rem; background: var(--bg-elevated); border-bottom: 1px solid var(--border); font-weight: 600; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--fg-muted); }
+    .verify-table td { padding: 0.7rem 1rem; border-bottom: 1px solid var(--border); color: var(--fg-muted); vertical-align: top; }
+    .verify-table tr:last-child td { border-bottom: none; }
+    .verify-table td:first-child { color: var(--fg); font-weight: 500; }
+    .facts-block { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 1.1rem 1.25rem; margin: 1.25rem 0 1.75rem; }
+    .facts-block ul { margin: 0; padding-left: 1.1rem; }
+    .facts-block li { margin-bottom: 0.45rem; font-size: 0.9rem; color: var(--fg-muted); line-height: 1.55; }
+    .facts-block li strong { color: var(--fg); font-weight: 600; }
+    .post-sidebar { position: sticky; top: calc(var(--nav-h) + 2rem); display: flex; flex-direction: column; gap: 1.5rem; }
+    .sidebar-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 1.25rem; }
+    .sidebar-title { font-family: var(--font-display); font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--fg-muted); margin-bottom: 0.9rem; }
+    .toc-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+    .toc-list a { font-family: var(--font-body); font-size: 0.83rem; color: var(--fg-muted); text-decoration: none; display: block; padding: 0.2rem 0.6rem; border-left: 2px solid transparent; transition: color 0.15s, border-color 0.15s; }
+    .toc-list a:hover { color: var(--fg); border-left-color: var(--accent); }
+    .related-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.6rem; }
+    .related-list a { font-family: var(--font-body); font-size: 0.83rem; color: var(--fg-muted); text-decoration: none; line-height: 1.4; }
+    .related-list a:hover { color: var(--accent); }
+    .sidebar-cta { background: linear-gradient(135deg, var(--bg-elevated), var(--bg-card)); border-color: var(--accent-dim); }
+    .sidebar-cta p { font-family: var(--font-body); font-size: 0.83rem; color: var(--fg-muted); margin: 0 0 1rem; line-height: 1.55; }</style>
+  <Fragment set:html={_body} />
+</SubpageLayout>

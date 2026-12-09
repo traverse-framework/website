@@ -1,0 +1,55 @@
+---
+import QuestionLayout from '@layouts/QuestionLayout.astro';
+
+const jsonLd = JSON.stringify({
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: [{
+    '@type': 'Question',
+    name: 'How do I get the same start, stop and kill behavior on web, native and .NET hosts?',
+    acceptedAnswer: {
+      '@type': 'Answer',
+      text: 'On Traverse v0.17.1 the compatible lifecycle is one Rust module, traverse-contracts::compatible_lifecycle. It runs inside runtime.wasm on Node, Deno, Chromium, and .NET 8, and the Rust embedder compiles that same module natively. The 2026-12-04 public demo runs 11 start, stop, and kill steps. proof/compare.json records the same instance ids, lifecycle events, and refusal codes on all six host runs (lifecycle_identical_all_hosts: true). The demo wrappers carry no WASM. .NET TraverseEmbedder 0.17.1 has no bundle loader, no Embedded Trace API, and no structured error code. traverse#1946 through #1951 were open on 2026-12-09. Those issues describe gaps that are not in the published 11-step scenario.json. Run the demo with ./run.sh. Node 22+ is required.',
+    },
+  }],
+});
+
+const relatedLinks = [
+  { href: '/blog/one-lifecycle-every-host.html', label: 'Kill it on any host, get the same answer back' },
+  { href: 'https://github.com/traverse-framework/weekly-demos/tree/main/2026-12-04-one-lifecycle-every-host', label: 'Weekly demo folder (public)' },
+  { href: '/questions/who-owns-the-compatible-capability-lifecycle.html', label: 'Who owns the compatible-capability lifecycle?' },
+  { href: '/questions/what-errors-does-a-web-compatible-capability-return.html', label: 'What errors does a web compatible capability return?' },
+  { href: 'https://github.com/traverse-framework/traverse/issues/1951', label: 'Issue #1951 (no .NET bundle loader, Trace API, or structured codes)' },
+  { href: 'https://github.com/traverse-framework/traverse/issues/1946', label: 'Issue #1946 (.NET accepts a forbidden field)' },
+];
+---
+<QuestionLayout
+  title="How do I get the same start, stop and kill behavior on web, native and .NET hosts?"
+  description="On Traverse v0.17.1, one Rust lifecycle module returns the same instance ids, events, and refusal codes for 11 steps on Node, Deno, Chromium, native Rust, and .NET 8. Open gaps are traverse#1946 through #1951."
+  canonical="https://traverse-framework.com/questions/how-do-i-get-the-same-start-stop-and-kill-behavior-on-web-native-and-dotnet-hosts.html"
+  category="Runtime and architecture"
+  relatedLinks={relatedLinks}
+  jsonLd={jsonLd}
+>
+  <p><strong>Short answer:</strong> call the compatible lifecycle, not a per-host copy of start, stop, and kill. On Traverse v0.17.1 that state machine is one Rust module, <code>traverse-contracts::compatible_lifecycle</code>. It runs inside <code>runtime.wasm</code> on web and .NET, and the Rust embedder compiles it natively. The write-up is <a href="/blog/one-lifecycle-every-host.html">Kill it on any host, get the same answer back</a>.</p>
+
+  <h2>What the demo measured</h2>
+  <p>The public demo <a href="https://github.com/traverse-framework/weekly-demos/tree/main/2026-12-04-one-lifecycle-every-host"><code>weekly-demos/2026-12-04-one-lifecycle-every-host</code></a> (ran 2026-12-04) sends the same 11 steps, with the same input bytes from <code>scenario.json</code>, to six host runs. <code>proof/compare.json</code> (<code>2026-12-04T22:26:09.794Z</code>) sets <code>lifecycle_identical_all_hosts</code> to true. The matched fields are status, error code, instance id, and lifecycle events.</p>
+  <ul>
+    <li>Start <code>demo.checkout-scanner</code> returns id <code>demo.checkout-scanner-compatible-1</code>. A second start is <code>compatible_instance_active</code>. A plain <code>submit</code> is <code>compatible_lifecycle_required</code>.</li>
+    <li>Kill returns <code>killed</code> for that id. A later kill, and a stop with nothing running, are <code>compatible_instance_not_active</code>.</li>
+    <li>The next start is <code>demo.checkout-scanner-compatible-2</code>. Stop returns <code>stopped</code>.</li>
+    <li>A lone surrogate is <code>input_not_canonicalizable</code>. <code>demo.ios-haptics</code> is <code>platform_not_supported</code>. An invented capability is <code>capability_not_compatible</code>.</li>
+  </ul>
+  <p>The recorded runs are Node v22.23.4 and Deno 2.9.8 and headless Chromium 156.0.0.0 (npm <code>traverse-embedder-web@0.17.1</code>), native Rust production and development (crates.io <code>traverse-embedder</code> 0.17.1, wasmtime 48), and .NET 8.0.34 (NuGet <code>TraverseEmbedder</code> 0.17.1, Wasmtime .NET 44). Web and .NET use <code>runtime-wasm-v0.17.1</code>, sha256 <code>f2b1bebe89e5a779604feecb3bae2be1f94c6e8f67ab628838e04553f259306d</code>.</p>
+
+  <h2>How to run it</h2>
+  <p>Node 22+ is required. <code>./run.sh</code> or <code>npm run demo</code>. Deno, Chrome, Rust 1.95+, and the .NET 8 SDK are used when present. Each missing one is skipped. The live page is <code>http://127.0.0.1:8781</code> with <code>KEEP_SERVER=1 ./run.sh</code> or <code>npm start</code>. <code>fetch.sh</code> downloads <code>runtime.wasm</code>, and <code>hosts/make-bundle.mjs</code> refuses bytes that do not match the release digest.</p>
+
+  <h2>What is still open</h2>
+  <p><a href="https://github.com/traverse-framework/traverse/issues/1951">#1951</a> says .NET <code>TraverseEmbedder</code> 0.17.1 has no bundle loader, no Embedded Trace API, and no structured error code on <code>TraverseBridgeException</code>. The demo host builds the init header itself (about 20 lines) and parses <code>code</code> or <code>code: detail</code> out of the runtime error text. In the published compare file, .NET <code>error_events</code> is empty on the refusal steps. The <code>code</code> field still matches.</p>
+  <p><a href="https://github.com/traverse-framework/traverse/issues/1946">#1946</a> through <a href="https://github.com/traverse-framework/traverse/issues/1950">#1950</a> were also open on 2026-12-09. They report a .NET accept of <code>override: true</code> on <code>formatting.format-currency@1.2.0</code>, a native Production <code>contract_violation</code> for an unsigned catalog WASM, <code>invalid_input</code> on web versus <code>request_invalid</code> on native Development, different Embedded Trace API phase lists, and a .NET shutdown that publishes no <code>killed</code> event and then returns <code>not initialized</code> instead of <code>runtime_stopped</code>. The published <code>scenario.json</code> has the 11 lifecycle steps only. The issues refer to steps 12 through 17 that are not in that file. They also name Node v24.22.1, which is not the Node version in <code>proof/compare.json</code>.</p>
+
+  <h2>What this does not claim</h2>
+  <p><code>demo.checkout-scanner</code> and <code>demo.ios-haptics</code> are demo-local compatible-mode wrappers. They carry no WASM, and there is no real scanner. Killing the session does not interrupt WASM instructions. Native Rust does not run this module inside <code>runtime.wasm</code>. Swift and Kotlin were not run. There is no model, no signing key, and no catalog capability in the demo.</p>
+</QuestionLayout>
